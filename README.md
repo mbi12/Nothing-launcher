@@ -2,7 +2,7 @@
 
 A native Android launcher inspired by Nothing's minimalist design language without making every element a dot. It is a real `HOME` launcher: installed applications are discovered through `PackageManager`, shortcuts launch explicit Android components, and the app can be selected as the device's default home app.
 
-> **Status:** the readability redesign has passing local Kotlin-stub, pure-test, XML, AAPT2, and resource-reference checks. Its hosted Gradle/APK run is **pending**. The earlier `fd865bd` baseline passed GitHub Actions run `51850146195`, but that result does not cover this redesign. No physical Huawei P40/EMUI, emulator, installation, or visual-device testing is claimed. See `TESTING.md` for exact evidence and limits.
+> **Status:** redesign app-source commit `68fb09c` passed [hosted CI run `51855448705`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705): clean real Gradle/AGP build, **21 JVM tests with zero failures/errors/skips**, instrumentation-test compilation, and debug APK badging/signature verification. The [debug APK artifact](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705/artifacts/17875412072) is available. Later documentation-only commits do not change those app sources; use the Actions run matching the commit you install. No physical Huawei P40/EMUI, emulator, installation, readability, or visual-device testing is claimed. See `TESTING.md` for exact evidence and limits.
 
 ## Current visual defaults
 

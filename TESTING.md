@@ -6,18 +6,25 @@
 |---|---|---|
 | Current XML well-formedness scan | **Passed locally** | All 30 source XML files parsed successfully after the latest edits. |
 | Current AAPT2 resource compilation | **Passed locally** | Current layouts, drawables, values, wallpaper assets, and XML resources compiled successfully. |
-| Current standalone AAPT2 resource link | **Passed locally with temporary AppCompat substitutions** | AndroidX AARs were unavailable locally, so only a temporary copy replaced the AppCompat parent and declared its two attributes. The delivered project is unchanged and still requires real AndroidX/AGP validation. |
+| Current standalone AAPT2 resource link | **Passed locally with temporary AppCompat substitutions** | AndroidX AARs were unavailable locally, so only a temporary copy replaced the AppCompat parent and declared its two attributes. The delivered project was unchanged; hosted run `51855448705` subsequently supplied real AndroidX/AGP validation. |
 | Current manifest/resource reference audit | **Passed locally** | Fresh R.java contained 157 fields; all 63 production `R.*` references resolved, with `missing=[]`. This is supplementary to real Gradle resource linking. |
 | Current Kotlin source compiler check | **Passed locally with temporary stubs** | All production sources and all 21 JVM test sources compiled against Android 34 plus out-of-repo AndroidX API stubs. Test compilation used Kotlin friend paths like Gradle. This does not prove real dependency resolution or runtime behavior. |
 | Current local pure tests | **16 passed** | Search/glyph/grid, gesture, migration, component-validation, and settings-default/bounds tests passed. Five JSON-dependent layout/backup tests were not executed locally. |
-| Current real clean Gradle build | **Pending hosted CI** | No real Gradle/AGP build has run for the redesigned sources. Temporary stubs are not a substitute. |
-| Current JVM test-report validation | **Pending hosted CI** | The suite contains 21 JVM tests. No hosted result is claimed until the current commit finishes CI. |
-| Current APK badging and signature | **Pending hosted CI** | No redesigned APK has been assembled or verified. |
+| Redesign real clean Gradle build | **Passed in hosted CI** | App-source commit `68fb09c39221b7118bcf21785610acd78e0cec4d`, run `51855448705`, job `160317895743`: `clean testDebugUnitTest assembleDebug assembleDebugAndroidTest` succeeded with real AGP/AndroidX dependencies. Later documentation-only commits do not alter those sources. |
+| Redesign JVM test-report validation | **Passed in hosted CI** | Run `51855448705` reported **21 tests, 0 failures, 0 errors, 0 skipped**, including migration and backup clock-style tests. |
+| Redesign APK badging and signature | **Passed on the CI runner** | Run `51855448705` verified the debug package/launchable `MainActivity` and `apksigner` signature. Artifact `Nothing-Launcher-debug` ID `17875412072`, 4,017,749 bytes. This is not installation or release-signing verification. |
 | Earlier baseline real Gradle build | **Passed in GitHub Actions** | Baseline commit `fd865bd51e1413922694ba5402eebadec6b33b45`, run `51850146195`, passed `clean testDebugUnitTest assembleDebug assembleDebugAndroidTest`. This does not cover the redesign. |
 | Earlier baseline JVM/APK checks | **Passed in GitHub Actions** | Baseline run reported 13 tests, zero failures/errors/skips, verified debug badging/signature, and uploaded artifacts. It is historical evidence only. |
 | Physical device / EMUI / emulator tests | **Not run** | No device or emulator was available. No baseline or redesigned APK was installed or launched; readability and visual behavior remain unverified. |
 
-The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one. Signed CI artifact downloads failed with `EOF` in this sandbox; use a browser or build locally.
+### Verified redesign artifacts
+
+- [CI run `51855448705`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705) / job `160317895743` / app-source commit `68fb09c39221b7118bcf21785610acd78e0cec4d` — **success**.
+- [`Nothing-Launcher-debug` artifact `17875412072`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705/artifacts/17875412072) — 4,017,749 bytes; includes APK, badging, and SHA-256 files.
+- `unit-test-results` artifact `17874788662` — 11,143 bytes; `gradle-build-log` artifact `17874559164` — 1,569 bytes.
+- CI annotations contained the 21-test success notice and APK verification notice, plus only the Node.js 20/actions and `setup-java` v4 deprecation warnings.
+
+The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one. Signed CI artifact/log downloads failed with `EOF` in this sandbox, so artifact contents were not inspected locally; exact test/APK notices were read from the hosted run page. Use a browser or build locally.
 
 ## Automated tests included in the project
 

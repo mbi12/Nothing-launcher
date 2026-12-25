@@ -2,10 +2,10 @@
 
 ## Verification limitation for this handoff
 
-- The current readability redesign has local Kotlin-stub, pure-test, XML, AAPT2, and resource-reference checks, but its hosted Gradle/test/APK run is **pending**. Earlier baseline commit `fd865bd` passed CI run `51850146195`; that run does not cover the redesigned sources.
-- Baseline CI produced `Nothing-Launcher-debug` and checked its launchable badging and debug signature with AAPT2/`apksigner`. The sandbox's signed artifact downloads fail with `EOF`, so no APK was downloaded, installed, or run here. CI verification is not release signing or device validation.
+- Redesign app-source commit `68fb09c39221b7118bcf21785610acd78e0cec4d` passed hosted CI run `51855448705`: a clean real Gradle/AGP build, 21 JVM tests with zero failures/errors/skips, instrumentation-test compilation, and APK badging/signature checks. Later documentation-only commits do not alter those app sources; use the run matching the commit you install.
+- CI produced `Nothing-Launcher-debug` artifact `17875412072` (4,017,749 bytes). The sandbox's signed artifact and log downloads fail with `EOF`, so the APK was not downloaded, installed, or run here. CI verification is not release signing or device validation.
 - No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, readability, visual-reference matching, or EMUI testing is made.
-- Local stubs do not prove real AndroidX/AGP resolution or Android runtime behavior. A clean real Gradle build and hosted JVM/APK checks are required for the current commit. See `TESTING.md` for exact checks and their limits.
+- Local stubs were supplementary only; the hosted run supplied the real AndroidX/AGP dependency and compilation check. Runtime behavior still requires the device matrix in `TESTING.md`.
 
 ## Android platform restrictions
 

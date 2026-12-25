@@ -30,7 +30,7 @@ The debug variant has the application ID `com.nothing.launcher.debug`. The relea
 
 ### Prebuilt debug artifact from CI
 
-The current readability redesign's hosted artifact is **pending**. Once its **Android build and test** run succeeds for the corresponding commit, download `Nothing-Launcher-debug` from that run; it contains the APK plus `apk-badging.txt` and `apk-sha256.txt`. CI verifies the debug signature and launchable badging, but this does not replace reviewing the hash, installing it yourself, or testing on your device. An earlier baseline artifact exists but does not contain the redesign. The sandbox could not download signed artifact blobs, so no installation claim is made here.
+Redesign app-source commit `68fb09c` passed [Actions run `51855448705`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705). Download [`Nothing-Launcher-debug` artifact `17875412072`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705/artifacts/17875412072), which contains the APK plus `apk-badging.txt` and `apk-sha256.txt`. CI verified 21 JVM tests, the debug signature, and launchable badging. Later documentation-only commits do not change the app sources; choose the artifact for the source commit you intend to install. This does not replace reviewing the hash, installing it yourself, or testing on your device. The sandbox could not download signed artifact blobs, so no installation claim is made here.
 
 ### Command-line installation
 

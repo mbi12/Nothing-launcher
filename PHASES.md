@@ -318,7 +318,7 @@ Everything functional (drawer, icons, widgets, settings UI) — Phase 0 is scaff
   4. All resources + custom icon assets ✅
   5. Launcher theme & styles ✅
   6. Gradle configuration ✅
-  7. Debug APK — earlier baseline built and signature/badging-checked by GitHub Actions; current redesign artifact is pending hosted CI, and local build instructions are provided
+  7. Debug APK — redesign app-source commit `68fb09c` built and signature/badging-checked by GitHub Actions run `51855448705`; artifact `17875412072` and local build instructions are provided
   8. Installation instructions (`INSTALL.md`)
   9. Instructions for selecting as default home app (`INSTALL.md`)
   10. Limitations list (`LIMITATIONS.md`) — including: swipe-down notifications, double-tap lock, proprietary font, AppWidgetHost quirks, untested-on-real-P40 if applicable
