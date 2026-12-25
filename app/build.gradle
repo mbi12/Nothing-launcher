@@ -34,7 +34,7 @@ android {
         jvmTarget = '17'
     }
     testOptions {
-        unitTests.isReturnDefaultValues = true
+        unitTests.returnDefaultValues = true
     }
     packaging {
         resources {
