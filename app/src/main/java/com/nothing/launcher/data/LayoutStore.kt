@@ -17,15 +17,17 @@ class LayoutStore(context: Context) {
     @Volatile var value: LauncherLayout = read()
         private set
 
-    private fun read(): LauncherLayout = try {
-        if (!baseFile.exists()) return LauncherLayout()
-        file.openRead().use { input ->
-            val text = input.readBytes().toString(StandardCharsets.UTF_8)
-            if (text.isBlank()) LauncherLayout() else LayoutJson.parse(text)
+    private fun read(): LauncherLayout {
+        if (!baseFile.exists() && !File(baseFile.path + ".bak").exists()) return LauncherLayout()
+        return try {
+            file.openRead().use { input ->
+                val text = input.readBytes().toString(StandardCharsets.UTF_8)
+                if (text.isBlank()) LauncherLayout() else LayoutJson.parse(text)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Layout could not be read; using safe defaults", t)
+            LauncherLayout()
         }
-    } catch (t: Throwable) {
-        Log.w(TAG, "Layout could not be read; using safe defaults", t)
-        LauncherLayout()
     }
 
     fun addListener(listener: (LauncherLayout) -> Unit) {

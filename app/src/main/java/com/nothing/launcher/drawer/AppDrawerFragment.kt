@@ -63,7 +63,7 @@ class AppDrawerFragment : Fragment() {
         val settings = host?.drawerSettings() ?: LauncherSettings()
         recycler?.layoutManager = GridLayoutManager(requireContext(), settings.drawerColumns)
         recycler?.setHasFixedSize(true)
-        recycler?.itemViewCacheSize = 24
+        recycler?.setItemViewCacheSize(24)
         adapter = AppAdapter()
         recycler?.adapter = adapter
         search?.addTextChangedListener(object : TextWatcher {

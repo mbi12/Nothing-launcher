@@ -131,20 +131,22 @@ class AppDiscoveryManager(
 
     fun isInstalled(component: String): Boolean = find(component) != null
 
-    fun resolveIntent(intent: Intent): AppEntry? = try {
-        val flags = if (Build.VERSION.SDK_INT >= 33) {
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
-        } else null
-        val info = if (flags != null) {
-            pm.queryIntentActivities(intent, flags).firstOrNull()
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull()
-        } ?: return null
-        val activity = info.activityInfo ?: return null
-        val label = try { info.loadLabel(pm)?.toString() ?: activity.packageName } catch (_: Throwable) { activity.packageName }
-        AppEntry(activity.packageName, activity.name, label)
-    } catch (_: Throwable) { null }
+    fun resolveIntent(intent: Intent): AppEntry? {
+        return try {
+            val flags = if (Build.VERSION.SDK_INT >= 33) {
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+            } else null
+            val info = if (flags != null) {
+                pm.queryIntentActivities(intent, flags).firstOrNull()
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull()
+            } ?: return null
+            val activity = info.activityInfo ?: return null
+            val label = try { info.loadLabel(pm)?.toString() ?: activity.packageName } catch (_: Throwable) { activity.packageName }
+            AppEntry(activity.packageName, activity.name, label)
+        } catch (_: Throwable) { null }
+    }
 
     companion object { private const val TAG = "AppDiscovery" }
 }
