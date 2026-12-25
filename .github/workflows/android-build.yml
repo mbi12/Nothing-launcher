@@ -31,8 +31,7 @@ jobs:
       - name: Report Gradle diagnostics
         if: failure()
         run: |
-          grep -E '(^e: |error:|FAILURE:|What went wrong|Execution failed|^> |Caused by:)' gradle-build.log \
-            | head -80 \
+          tail -100 gradle-build.log \
             | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
           exit 1
 
