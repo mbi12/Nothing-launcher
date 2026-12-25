@@ -419,7 +419,10 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         if (loadedPack != packId) reloadIconPack()
         ThemeManager.applyMain(this, currentSettings)
         val typeface = ThemeManager.typeface(this, currentSettings)
-        findViewById<DotMatrixClockView>(R.id.clockView).is24Hour = currentSettings.clock24Hour
+        findViewById<DotMatrixClockView>(R.id.clockView).apply {
+            is24Hour = currentSettings.clock24Hour
+            clockStyle = currentSettings.clockStyle
+        }
         listOf(R.id.dateText, R.id.weatherText, R.id.settingsLink, R.id.drawerHandle).forEach { id ->
             findViewById<TextView>(id)?.typeface = typeface
         }
@@ -470,7 +473,7 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         drawerFragment?.animateSearch()
     }
 
-    private fun closeDrawer() {
+    override fun closeDrawer() {
         if (!drawerOpen) return
         drawerOpen = false
         val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager

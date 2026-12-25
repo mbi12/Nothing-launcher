@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="dock_height">72dp</dimen>
-    <dimen name="icon_size_default">56dp</dimen>
-    <dimen name="home_grid_padding">16dp</dimen>
-    <dimen name="drawer_padding">16dp</dimen>
+    <dimen name="dock_height">92dp</dimen>
+    <dimen name="icon_size_default">58dp</dimen>
+    <dimen name="home_grid_padding">12dp</dimen>
+    <dimen name="drawer_padding">20dp</dimen>
     <dimen name="section_padding">20dp</dimen>
     <dimen name="divider_height">1dp</dimen>
-    <dimen name="clock_text_size">48sp</dimen>
-    <dimen name="date_text_size">14sp</dimen>
-    <dimen name="app_label_size">11sp</dimen>
+    <dimen name="clock_text_size">68sp</dimen>
+    <dimen name="date_text_size">15sp</dimen>
+    <dimen name="app_label_size">13sp</dimen>
 </resources>

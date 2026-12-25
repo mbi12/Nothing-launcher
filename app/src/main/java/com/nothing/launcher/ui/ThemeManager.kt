@@ -16,17 +16,19 @@ import com.nothing.launcher.data.LauncherSettings
 /** Central monochrome theme, wallpaper, inset and typeface application. */
 object ThemeManager {
     private var doto: Typeface? = null
-    private var mono: Typeface? = null
 
     fun typeface(context: android.content.Context, settings: LauncherSettings): Typeface {
-        if (settings.font == "system") return Typeface.MONOSPACE
+        if (settings.font != "doto") return Typeface.SANS_SERIF
         if (doto == null) {
             doto = try {
                 Typeface.createFromAsset(context.assets, "fonts/Doto-Variable.ttf")
-            } catch (_: Throwable) { Typeface.MONOSPACE }
+            } catch (_: Throwable) { Typeface.SANS_SERIF }
         }
-        return doto ?: Typeface.MONOSPACE
+        return doto ?: Typeface.SANS_SERIF
     }
+
+    fun accent(settings: LauncherSettings): Int =
+        if (settings.darkTheme) Color.rgb(215, 25, 33) else Color.rgb(190, 20, 30)
 
     fun applyMain(activity: Activity, settings: LauncherSettings) {
         val root = activity.findViewById<View>(R.id.root) ?: return
@@ -45,15 +47,26 @@ object ThemeManager {
 
         activity.findViewById<TextView>(R.id.dateText)?.setTextColor(foreground)
         activity.findViewById<TextView>(R.id.weatherText)?.setTextColor(secondary)
-        activity.findViewById<TextView>(R.id.settingsLink)?.setTextColor(secondary)
-        activity.findViewById<TextView>(R.id.drawerHandle)?.setTextColor(secondary)
+        activity.findViewById<TextView>(R.id.settingsLink)?.setTextColor(accent(settings))
+        activity.findViewById<TextView>(R.id.drawerHandle)?.setTextColor(foreground)
         activity.findViewById<TextView>(R.id.trashZone)?.setTextColor(secondary)
         activity.findViewById<View>(R.id.drawerContainer)?.setBackgroundColor(if (settings.darkTheme) Color.BLACK else Color.WHITE)
+        activity.findViewById<View>(R.id.dockRecycler)?.setBackgroundResource(
+            if (settings.darkTheme) R.drawable.bg_dock else R.drawable.bg_dock_light
+        )
+        activity.findViewById<View>(R.id.drawerHandle)?.setBackgroundResource(
+            if (settings.darkTheme) R.drawable.bg_handle else R.drawable.bg_handle_light
+        )
         listOf(R.id.btnAddShortcut, R.id.btnAddWidget, R.id.btnAddPage, R.id.btnRemovePage,
-            R.id.btnMovePageLeft, R.id.btnMovePageRight, R.id.btnDoneEdit).forEach { id ->
+            R.id.btnMovePageLeft, R.id.btnMovePageRight).forEach { id ->
             activity.findViewById<TextView>(id)?.setTextColor(foreground)
         }
-        activity.findViewById<DotMatrixClockView>(R.id.clockView)?.dotColor = foreground
+        activity.findViewById<TextView>(R.id.btnDoneEdit)?.setTextColor(accent(settings))
+        activity.findViewById<DotMatrixClockView>(R.id.clockView)?.apply {
+            dotColor = foreground
+            accentColor = accent(settings)
+            clockStyle = settings.clockStyle
+        }
 
         when (settings.wallpaper) {
             "system" -> {

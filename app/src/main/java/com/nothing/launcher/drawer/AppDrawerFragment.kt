@@ -35,6 +35,7 @@ class AppDrawerFragment : Fragment() {
         fun drawerApps(): List<AppEntry>
         fun drawerSettings(): LauncherSettings
         fun drawerIconEngine(): IconEngine
+        fun closeDrawer()
         fun launchFromDrawer(app: AppEntry)
         fun hideFromDrawer(entry: AppEntry)
     }
@@ -75,6 +76,9 @@ class AppDrawerFragment : Fragment() {
             if (action == EditorInfo.IME_ACTION_SEARCH) { filter(); true } else false
         }
         clear?.setOnClickListener { search?.setText(""); search?.requestFocus() }
+        view.findViewById<View>(R.id.drawerClose)?.setOnClickListener {
+            host?.closeDrawer()
+        }
         applyTheme()
         filter()
         val animation = AnimationController(requireContext()).apply { speed = settings.animationSpeed }
@@ -119,15 +123,27 @@ class AppDrawerFragment : Fragment() {
         val secondary = if (settings.darkTheme) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
         view.setBackgroundColor(if (settings.darkTheme) Color.BLACK else Color.WHITE)
         view.findViewById<View>(R.id.searchBox)?.background = GradientDrawable().apply {
-            cornerRadius = 24 * resources.displayMetrics.density
-            setColor(if (settings.darkTheme) Color.rgb(17, 17, 17) else Color.rgb(242, 242, 242))
-            setStroke(1, if (settings.darkTheme) Color.rgb(42, 42, 42) else Color.rgb(224, 224, 224))
+            cornerRadius = 22 * resources.displayMetrics.density
+            setColor(if (settings.darkTheme) Color.rgb(34, 34, 34) else Color.rgb(242, 242, 242))
+            setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1),
+                if (settings.darkTheme) Color.rgb(74, 74, 74) else Color.rgb(208, 208, 208))
         }
+        val typeface = ThemeManager.typeface(requireContext(), settings)
+        view.findViewById<TextView>(R.id.drawerTitle)?.apply {
+            setTextColor(foreground)
+            this.typeface = typeface
+        }
+        view.findViewById<TextView>(R.id.drawerSubtitle)?.apply {
+            setTextColor(secondary)
+            this.typeface = typeface
+        }
+        view.findViewById<TextView>(R.id.drawerClose)?.setTextColor(foreground)
         search?.setTextColor(foreground)
         search?.setHintTextColor(secondary)
-        search?.typeface = ThemeManager.typeface(requireContext(), settings)
+        search?.typeface = typeface
         clear?.setTextColor(secondary)
         empty?.setTextColor(secondary)
+        empty?.typeface = typeface
         adapter?.notifyDataSetChanged()
     }
 
@@ -153,7 +169,8 @@ class AppDrawerFragment : Fragment() {
             val settings = host?.drawerSettings() ?: LauncherSettings()
             val icon = holder.itemView.findViewById<DotIconView>(R.id.appIcon)
             val label = holder.itemView.findViewById<TextView>(R.id.appLabel)
-            val columnWidth = (resources.displayMetrics.widthPixels - (32 * resources.displayMetrics.density).toInt()) /
+            val drawerPadding = (40 * resources.displayMetrics.density).toInt()
+            val columnWidth = (resources.displayMetrics.widthPixels - drawerPadding) /
                 settings.drawerColumns.coerceAtLeast(1)
             val requestedSize = (settings.iconSizeDp * resources.displayMetrics.density).toInt()
             val iconSize = requestedSize.coerceAtMost((columnWidth - (16 * resources.displayMetrics.density).toInt())

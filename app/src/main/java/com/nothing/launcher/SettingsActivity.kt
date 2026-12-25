@@ -46,7 +46,7 @@ class SettingsActivity : AppCompatActivity() {
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
             val ok = BackupManager.export(this@SettingsActivity, uri, app.settingsStore, app.layoutStore)
-            Toast.makeText(this@SettingsActivity, if (ok) R.string.backup_done else R.string.restore_failed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@SettingsActivity, if (ok) R.string.backup_done else R.string.backup_failed, Toast.LENGTH_SHORT).show()
         }
     }
     private val restoreOpen = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -128,7 +128,7 @@ class SettingsActivity : AppCompatActivity() {
         ).forEach { (id, title) ->
             actionRow(content, title) { section = id; render() }
         }
-        description(content, "Nothing Launcher · monochrome by default\nChanges apply live and are saved automatically.")
+        description(content, "Nothing Launcher · readable monochrome design with a restrained red accent\nChanges apply live and are saved automatically.")
     }
 
     private fun showSection(id: String) {
@@ -176,15 +176,19 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun iconsSection(content: LinearLayout) {
         val packs = app.iconPackManager.discover()
-        val options = mutableListOf("" to "Nothing dots (built-in)")
+        val options = mutableListOf("" to "Installed app artwork (built-in)")
         packs.forEach { options.add(it.packageName to it.label) }
-        val selected = options.firstOrNull { it.first == current.iconPack }?.second ?: "Nothing dots (built-in)"
+        val selected = options.firstOrNull { it.first == current.iconPack }?.second ?: "Installed app artwork (built-in)"
         choiceRow(content, "Icon pack", selected, options) { update { s -> s.copy(iconPack = it) } }
-        description(content, "Built-in glyphs cover common apps. Other apps use contrast-aware dotted fallback. Standard appfilter.xml icon packs are supported; missing entries fall back safely.")
+        description(content, "Installed app icons are kept recognizable and rendered at their exact target size. Geometric symbols and monograms are fallbacks only. Standard appfilter.xml icon packs are supported; missing entries fall back safely.")
     }
 
     private fun clockSection(content: LinearLayout) {
         switchRow(content, "24-hour clock", current.clock24Hour) { update { s -> s.copy(clock24Hour = it) } }
+        choiceRow(content, "Clock style", if (current.clockStyle == "dots") "Dot matrix (optional)" else "Digital (readable)",
+            listOf("solid" to "Digital (readable)", "dots" to "Dot matrix (optional)")) {
+            update { s -> s.copy(clockStyle = it) }
+        }
         val dates = listOf(
             "EEE, d MMM" to "Tue, 25 Dec",
             "EEEE, d MMMM" to "Tuesday, 25 December",
@@ -194,13 +198,13 @@ class SettingsActivity : AppCompatActivity() {
         choiceRow(content, "Date format", dates.firstOrNull { it.first == current.dateFormat }?.second ?: current.dateFormat, dates) {
             update { s -> s.copy(dateFormat = it) }
         }
-        choiceRow(content, "Dot-matrix font", if (current.font == "doto") "Doto (OFL)" else "System monospace",
-            listOf("doto" to "Doto (OFL)", "system" to "System monospace")) { update { s -> s.copy(font = it) } }
+        choiceRow(content, "Interface font", if (current.font == "doto") "Doto dot matrix (optional)" else "System sans (readable)",
+            listOf("system" to "System sans (readable)", "doto" to "Doto dot matrix (optional)")) { update { s -> s.copy(font = it) } }
         switchRow(content, "Show weather line", current.showWeather) { enabled ->
             update { s -> s.copy(showWeather = enabled) }
             if (enabled) locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
         }
-        description(content, "The clock is drawn as dots on Canvas and updates from ACTION_TIME_TICK once per minute—no polling loop. Doto is bundled under the SIL Open Font License.")
+        description(content, "Digital is the default for legibility; dot matrix remains available as a Nothing-inspired accent. The clock updates from ACTION_TIME_TICK once per minute—no polling loop. Doto is bundled under the SIL Open Font License.")
     }
 
     private fun themeSection(content: LinearLayout) {

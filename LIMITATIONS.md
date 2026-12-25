@@ -2,9 +2,10 @@
 
 ## Verification limitation for this handoff
 
-- A debug APK is produced by GitHub Actions and uploaded as `Nothing-Launcher-debug`. CI checks its launchable badging and debug signature with AAPT2/`apksigner`. The sandbox's signed artifact downloads fail with `EOF`, so the APK was not downloaded, installed, or run here. CI verification is not release signing or device validation.
-- No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, or EMUI testing is made.
-- A clean real Gradle/AGP build, JVM test task and report validation, instrumentation-test compilation, and APK verification have passed in CI. Local stub/resource checks are supplementary, not substitutes for that build. See `TESTING.md` for exact checks and their limits.
+- The current readability redesign has local Kotlin-stub, pure-test, XML, AAPT2, and resource-reference checks, but its hosted Gradle/test/APK run is **pending**. Earlier baseline commit `fd865bd` passed CI run `51850146195`; that run does not cover the redesigned sources.
+- Baseline CI produced `Nothing-Launcher-debug` and checked its launchable badging and debug signature with AAPT2/`apksigner`. The sandbox's signed artifact downloads fail with `EOF`, so no APK was downloaded, installed, or run here. CI verification is not release signing or device validation.
+- No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, readability, visual-reference matching, or EMUI testing is made.
+- Local stubs do not prove real AndroidX/AGP resolution or Android runtime behavior. A clean real Gradle build and hosted JVM/APK checks are required for the current commit. See `TESTING.md` for exact checks and their limits.
 
 ## Android platform restrictions
 
@@ -17,10 +18,11 @@
 
 ## Design and licensing
 
-- The proprietary Nothing OS font and original Nothing icon artwork are not bundled. The clock and common icons are original dot-matrix drawings. **Doto** is bundled as an OFL-licensed alternative; its license is included under `app/src/main/assets/fonts/`.
-- The light theme is intentionally monochrome (white/black/grey), while the default dark theme uses pure black. Bundled wallpaper patterns have dark and light variants.
-- Automatic dotted conversion is not identical to a designer-drawn Nothing icon pack. Common apps use hand-designed glyphs; unsupported icons use alpha/contrast sampling with a monogram fallback. Complex artwork can therefore look different from the original app icon.
+- The proprietary Nothing OS font and original Nothing icon artwork are not bundled. Installed app/icon-pack artwork is rendered from the device at runtime. Original solid geometric symbols, monograms, and the optional dot-matrix clock provide fallbacks or accents. **Doto** is bundled as an optional OFL-licensed font; its license is included under `app/src/main/assets/fonts/`.
+- Dark and light themes use monochrome surfaces with a restrained red accent. System sans and a digital clock are the defaults; Doto, dot clocks, and dot wallpapers are optional. Bundled wallpaper patterns have dark and light variants.
+- Installed artwork is inset and clipped to rounded tiles, so badges, adaptive-icon masks, transparent artwork, and OEM icon shapes can look different from the system's original presentation. Geometric/monogram fallbacks are not identical to designer-drawn Nothing icons.
 - Icon packs are supported through common `appfilter.xml` conventions and standard pack-discovery intents. Proprietary pack formats, dynamic icon-pack APIs, and every third-party pack cannot be guaranteed.
+- Readability, contrast, font scaling, dock fit, drawer hierarchy, and visual similarity still require on-device review; source inspection and resource linking cannot prove them.
 
 ## Data and optional services
 

@@ -8,7 +8,7 @@ import androidx.appcompat.widget.AppCompatImageView
 import com.nothing.launcher.icon.IconEngine
 import com.nothing.launcher.model.AppEntry
 
-/** ImageView that binds exact-size, asynchronously cached dot icons without stale recycling. */
+/** ImageView that binds exact-size, asynchronously cached app icons without stale recycling. */
 class DotIconView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null

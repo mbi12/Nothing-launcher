@@ -147,7 +147,7 @@ object BackupManager {
         }
     }
 
-    private fun settingsToJson(s: LauncherSettings) = JSONObject()
+    internal fun settingsToJson(s: LauncherSettings) = JSONObject()
         .put("iconSizeDp", s.iconSizeDp)
         .put("homeColumns", s.homeColumns)
         .put("homeRows", s.homeRows)
@@ -155,6 +155,7 @@ object BackupManager {
         .put("dockCount", s.dockCount)
         .put("dockLabels", s.dockLabels)
         .put("clock24Hour", s.clock24Hour)
+        .put("clockStyle", s.clockStyle)
         .put("dateFormat", s.dateFormat)
         .put("font", s.font)
         .put("darkTheme", s.darkTheme)
@@ -173,7 +174,7 @@ object BackupManager {
         .put("showWeather", s.showWeather)
         .put("onboardingComplete", s.onboardingComplete)
 
-    private fun settingsFromJson(j: JSONObject): LauncherSettings {
+    internal fun settingsFromJson(j: JSONObject): LauncherSettings {
         val hidden = mutableSetOf<String>()
         val hiddenJson = j.getJSONArray("hiddenPackages")
         for (i in 0 until hiddenJson.length()) {
@@ -184,6 +185,8 @@ object BackupManager {
         require(wallpaper in setOf("plain", "dots", "grid", "system", "custom")) { "Invalid wallpaper" }
         val font = j.getString("font")
         require(font in setOf("doto", "system")) { "Invalid font" }
+        val clockStyle = if (j.has("clockStyle")) j.getString("clockStyle") else "solid"
+        require(clockStyle in setOf("solid", "dots")) { "Invalid clock style" }
         val dateFormat = j.getString("dateFormat")
         require(dateFormat.isNotBlank() && dateFormat.length <= 64) { "Invalid date format" }
         try { SimpleDateFormat(dateFormat, Locale.US) } catch (error: Throwable) {
@@ -217,7 +220,8 @@ object BackupManager {
             hiddenPackages = hidden,
             iconPack = j.getString("iconPack"),
             showWeather = j.getBoolean("showWeather"),
-            onboardingComplete = j.getBoolean("onboardingComplete")
+            onboardingComplete = j.getBoolean("onboardingComplete"),
+            clockStyle = clockStyle
         )
     }
 

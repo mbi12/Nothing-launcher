@@ -6,6 +6,8 @@
 > No code is written until this plan is approved. Phases run in order — later phases depend on earlier ones.
 >
 > **Implementation note:** source for all phases has now been added on the active branch. Checkboxes below remain acceptance criteria, not claims of device testing. See `IMPLEMENTATION_STATUS.md` for the honest phase/deliverable status and `TESTING.md` for checks actually run.
+>
+> **Current readability refinement:** the latest direction supersedes conflicting dot-heavy visual bullets in this original plan. System sans, a digital clock, installed app artwork, visible dock labels, and solid progress are the defaults; dot-matrix clock, Doto, geometric glyph fallbacks, and dot wallpaper remain optional accents. Functional requirements and every unchecked acceptance/device test remain applicable. The original bullets are retained for traceability rather than presented as the current default design.
 
 ---
 
@@ -15,7 +17,7 @@
 |---|---|---|
 | Language | Kotlin | Prompt requirement; modern, null-safe, concise |
 | UI toolkit | Views + XML (not Compose) | API 26 compatibility, smaller APK, predictable behavior on EMUI 12 / Huawei P40, no extra runtime |
-| Min / Target SDK | minSdk 26 (Android 8.0), compile/target SDK 34, tested behavior against API 29 (Android 10 / EMUI 12) | Prompt requirement; P40 runs Android 10-based EMUI 12 |
+| Min / Target SDK | minSdk 26 (Android 8.0), compile/target SDK 34, compatibility target API 29 (Android 10 / EMUI 12) | Prompt requirement; P40 runs Android 10-based EMUI 12, but no device testing is claimed |
 | Dependencies | AndroidX only (AppCompat, RecyclerView, ViewPager2, Lifecycle, DataStore). **No Google Play Services. No unnecessary libraries.** | Prompt requirement; keeps APK small and Huawei-compatible |
 | Persistence | DataStore (settings) + lightweight JSON store (pages/shortcuts/hidden apps) | Survives process death, no database overhead |
 | Icon rendering | Custom `Canvas` dot-matrix renderer + LRU bitmap cache | Sharp, consistent, fast; no blurry scaling |
@@ -316,7 +318,7 @@ Everything functional (drawer, icons, widgets, settings UI) — Phase 0 is scaff
   4. All resources + custom icon assets ✅
   5. Launcher theme & styles ✅
   6. Gradle configuration ✅
-  7. Debug APK — built and signature/badging-checked by GitHub Actions; artifact and local build instructions provided
+  7. Debug APK — earlier baseline built and signature/badging-checked by GitHub Actions; current redesign artifact is pending hosted CI, and local build instructions are provided
   8. Installation instructions (`INSTALL.md`)
   9. Instructions for selecting as default home app (`INSTALL.md`)
   10. Limitations list (`LIMITATIONS.md`) — including: swipe-down notifications, double-tap lock, proprietary font, AppWidgetHost quirks, untested-on-real-P40 if applicable

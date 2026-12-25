@@ -10,7 +10,7 @@
         <item name="android:windowTranslucentNavigation">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="colorPrimary">@color/nothing_white</item>
-        <item name="colorAccent">@color/nothing_white</item>
+        <item name="colorAccent">@color/nothing_red</item>
     </style>
     <style name="Theme.NothingLauncher.Light" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/nothing_light_bg</item>
@@ -20,6 +20,6 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="colorPrimary">@color/nothing_light_text</item>
-        <item name="colorAccent">@color/nothing_light_text</item>
+        <item name="colorAccent">@color/nothing_red_light</item>
     </style>
 </resources>

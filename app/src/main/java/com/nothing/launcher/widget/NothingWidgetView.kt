@@ -131,8 +131,10 @@ class NothingWidgetView(
         addView(label("LOCAL TIME"))
         val clock = DotMatrixClockView(context).apply {
             is24Hour = settings.clock24Hour
+            clockStyle = settings.clockStyle
             dotColor = foregroundColor
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(72))
+            accentColor = ThemeManager.accent(settings)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(88))
             onMinuteTick = { dateView?.text = currentDate() }
         }
         addView(clock)
@@ -195,8 +197,9 @@ class NothingWidgetView(
         batteryText = text("—", 28, foregroundColor)
         addView(batteryText)
         batteryBar = DotBarView(context).apply {
-            dotColor = foregroundColor
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(20))
+            barColor = foregroundColor
+            trackColor = if (settings.darkTheme) Color.rgb(64, 64, 64) else Color.rgb(208, 208, 208)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(16))
         }
         addView(batteryBar)
     }

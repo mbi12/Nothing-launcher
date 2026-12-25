@@ -78,6 +78,13 @@ class HomeScreenManager(
     private val pageCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) { updateIndicator(position) }
     }
+    private val dockLayoutListener = View.OnLayoutChangeListener {
+        _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+            // RecyclerView cannot be notified synchronously while it is computing layout.
+            dock.post { dockAdapter.notifyDataSetChanged() }
+        }
+    }
 
     init {
         pager.adapter = pageAdapter
@@ -86,6 +93,7 @@ class HomeScreenManager(
         dock.layoutManager = LinearLayoutManager(activity, LinearLayoutManager.HORIZONTAL, false)
         dock.adapter = dockAdapter
         dock.isNestedScrollingEnabled = false
+        dock.addOnLayoutChangeListener(dockLayoutListener)
         layoutStore.addListener(layoutListener)
         trashZone.setOnDragListener { _, event ->
             if (event.action == DragEvent.ACTION_DROP) {
@@ -321,30 +329,29 @@ class HomeScreenManager(
     fun destroy() {
         layoutStore.removeListener(layoutListener)
         pager.unregisterOnPageChangeCallback(pageCallback)
+        dock.removeOnLayoutChangeListener(dockLayoutListener)
     }
 
     private fun updateIndicator(selected: Int) {
         indicator.removeAllViews()
         val pages = layoutStore.value.pages
-        val foreground = if (settings.darkTheme) Color.WHITE else Color.BLACK
+        val accent = ThemeManager.accent(settings)
         val secondary = if (settings.darkTheme) Color.rgb(110, 110, 110) else Color.rgb(160, 160, 160)
         pages.indices.forEach { index ->
-            val dot = View(activity).apply {
-                val size = dp(7)
-                layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                    setMargins(dp(5), 0, dp(5), 0)
+            val selectedPage = index == selected
+            val pageMarker = View(activity).apply {
+                val width = if (selectedPage) dp(20) else dp(7)
+                layoutParams = LinearLayout.LayoutParams(width, dp(7)).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
                 }
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    if (index == selected) setColor(foreground)
-                    else {
-                        setColor(Color.TRANSPARENT)
-                        setStroke(dp(1), secondary)
-                    }
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(4).toFloat()
+                    setColor(if (selectedPage) accent else secondary)
                 }
-                contentDescription = "Page ${index + 1}"
+                contentDescription = "Page ${index + 1}${if (selectedPage) ", selected" else ""}"
             }
-            indicator.addView(dot)
+            indicator.addView(pageMarker)
         }
     }
 
@@ -483,15 +490,27 @@ class HomeScreenManager(
             val app = component?.let(discovery::find)
             val icon = holder.itemView.findViewById<DotIconView>(R.id.appIcon)
             val label = holder.itemView.findViewById<TextView>(R.id.appLabel)
-            val dockColumnWidth = (if (dock.width > 0) dock.width else activity.resources.displayMetrics.widthPixels) /
-                components.size.coerceAtLeast(1)
-            val size = dp((currentSettings.iconSizeDp - 8).coerceAtLeast(36))
-                .coerceAtMost((dockColumnWidth - dp(12)).coerceAtLeast(dp(28)))
             label.setTextColor(if (currentSettings.darkTheme) Color.WHITE else Color.BLACK)
             label.typeface = ThemeManager.typeface(activity, currentSettings)
             label.visibility = if (currentSettings.dockLabels) View.VISIBLE else View.GONE
+            val fallbackWidth = activity.resources.displayMetrics.widthPixels - dp(24)
+            val totalWidth = if (dock.width > 0) dock.width else fallbackWidth
+            val availableWidth = (totalWidth - dock.paddingLeft - dock.paddingRight).coerceAtLeast(1)
+            val dockColumnWidth = availableWidth / components.size.coerceAtLeast(1)
+            val labelParams = label.layoutParams as? ViewGroup.MarginLayoutParams
+            val fontMetrics = label.paint.fontMetricsInt
+            val labelAllowance = if (currentSettings.dockLabels) {
+                fontMetrics.bottom - fontMetrics.top + (labelParams?.topMargin ?: 0) +
+                    (labelParams?.bottomMargin ?: 0)
+            } else 0
+            val dockHeight = if (dock.height > 0) dock.height else dp(92)
+            val heightLimit = (dockHeight - holder.itemView.paddingTop - holder.itemView.paddingBottom -
+                labelAllowance).coerceAtLeast(dp(28))
+            val size = dp((currentSettings.iconSizeDp - 8).coerceAtLeast(36))
+                .coerceAtMost((dockColumnWidth - dp(12)).coerceAtLeast(dp(28)))
+                .coerceAtMost(heightLimit)
             holder.itemView.layoutParams = RecyclerView.LayoutParams(
-                (if (dock.width > 0) dock.width else activity.resources.displayMetrics.widthPixels) / components.size.coerceAtLeast(1),
+                dockColumnWidth,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             if (app != null) {

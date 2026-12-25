@@ -42,32 +42,41 @@ class SettingsStore(private val context: Context) {
         false
     }
 
-    private fun read(p: Preferences): LauncherSettings = LauncherSettings(
-        iconSizeDp = p[Keys.ICON_SIZE] ?: 56,
-        homeColumns = p[Keys.HOME_COLUMNS] ?: 4,
-        homeRows = p[Keys.HOME_ROWS] ?: 4,
-        drawerColumns = p[Keys.DRAWER_COLUMNS] ?: 4,
-        dockCount = p[Keys.DOCK_COUNT] ?: 5,
-        dockLabels = p[Keys.DOCK_LABELS] ?: false,
-        clock24Hour = p[Keys.CLOCK_24] ?: true,
-        dateFormat = p[Keys.DATE_FORMAT] ?: "EEE, d MMM",
-        font = p[Keys.FONT] ?: "doto",
-        darkTheme = p[Keys.DARK_THEME] ?: true,
-        wallpaper = p[Keys.WALLPAPER] ?: "plain",
-        wallpaperUri = p[Keys.WALLPAPER_URI],
-        drawerSort = p[Keys.DRAWER_SORT] ?: true,
-        animationSpeed = p[Keys.ANIMATION_SPEED] ?: 1,
-        swipeUp = p[Keys.SWIPE_UP] ?: true,
-        swipeDown = p[Keys.SWIPE_DOWN] ?: false,
-        doubleTapLock = p[Keys.DOUBLE_TAP_LOCK] ?: false,
-        doubleTapApp = p[Keys.DOUBLE_TAP_APP] ?: false,
-        doubleTapComponent = p[Keys.DOUBLE_TAP_COMPONENT],
-        pinchEdit = p[Keys.PINCH_EDIT] ?: true,
-        hiddenPackages = p[Keys.HIDDEN] ?: emptySet(),
-        iconPack = p[Keys.ICON_PACK] ?: "",
-        showWeather = p[Keys.SHOW_WEATHER] ?: false,
-        onboardingComplete = p[Keys.ONBOARDING] ?: false
-    ).sanitized()
+    private fun read(p: Preferences): LauncherSettings {
+        val visual = LegacyVisualMigration.defaults(
+            storedVersion = p[Keys.VISUAL_DEFAULTS_VERSION] ?: 0,
+            storedFont = p[Keys.FONT],
+            storedDockLabels = p[Keys.DOCK_LABELS],
+            storedClockStyle = p[Keys.CLOCK_STYLE]
+        )
+        return LauncherSettings(
+            iconSizeDp = p[Keys.ICON_SIZE] ?: 56,
+            homeColumns = p[Keys.HOME_COLUMNS] ?: 4,
+            homeRows = p[Keys.HOME_ROWS] ?: 4,
+            drawerColumns = p[Keys.DRAWER_COLUMNS] ?: 4,
+            dockCount = p[Keys.DOCK_COUNT] ?: 5,
+            dockLabels = visual.dockLabels,
+            clock24Hour = p[Keys.CLOCK_24] ?: true,
+            dateFormat = p[Keys.DATE_FORMAT] ?: "EEE, d MMM",
+            font = visual.font,
+            darkTheme = p[Keys.DARK_THEME] ?: true,
+            wallpaper = p[Keys.WALLPAPER] ?: "plain",
+            wallpaperUri = p[Keys.WALLPAPER_URI],
+            drawerSort = p[Keys.DRAWER_SORT] ?: true,
+            animationSpeed = p[Keys.ANIMATION_SPEED] ?: 1,
+            swipeUp = p[Keys.SWIPE_UP] ?: true,
+            swipeDown = p[Keys.SWIPE_DOWN] ?: false,
+            doubleTapLock = p[Keys.DOUBLE_TAP_LOCK] ?: false,
+            doubleTapApp = p[Keys.DOUBLE_TAP_APP] ?: false,
+            doubleTapComponent = p[Keys.DOUBLE_TAP_COMPONENT],
+            pinchEdit = p[Keys.PINCH_EDIT] ?: true,
+            hiddenPackages = p[Keys.HIDDEN] ?: emptySet(),
+            iconPack = p[Keys.ICON_PACK] ?: "",
+            showWeather = p[Keys.SHOW_WEATHER] ?: false,
+            onboardingComplete = p[Keys.ONBOARDING] ?: false,
+            clockStyle = visual.clockStyle
+        ).sanitized()
+    }
 
     private fun write(p: MutablePreferences, n: LauncherSettings) {
         p[Keys.ICON_SIZE] = n.iconSizeDp
@@ -94,6 +103,8 @@ class SettingsStore(private val context: Context) {
         p[Keys.ICON_PACK] = n.iconPack
         p[Keys.SHOW_WEATHER] = n.showWeather
         p[Keys.ONBOARDING] = n.onboardingComplete
+        p[Keys.CLOCK_STYLE] = n.clockStyle
+        p[Keys.VISUAL_DEFAULTS_VERSION] = LegacyVisualMigration.VERSION
     }
 
     companion object {
@@ -124,6 +135,8 @@ class SettingsStore(private val context: Context) {
             val ICON_PACK = stringPreferencesKey("icon_pack")
             val SHOW_WEATHER = booleanPreferencesKey("show_weather")
             val ONBOARDING = booleanPreferencesKey("onboarding_complete")
+            val CLOCK_STYLE = stringPreferencesKey("clock_style")
+            val VISUAL_DEFAULTS_VERSION = intPreferencesKey("visual_defaults_version")
         }
     }
 }

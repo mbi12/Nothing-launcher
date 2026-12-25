@@ -58,6 +58,13 @@ class LayoutValidationTest {
         assertFalse(LayoutJson.isValidComponent("com.example /Main"))
     }
 
+    @Test fun readableVisualDefaultsAreStable() {
+        val settings = LauncherSettings()
+        assertEquals("system", settings.font)
+        assertEquals("solid", settings.clockStyle)
+        assertTrue(settings.dockLabels)
+    }
+
     @Test fun settingsSnapshotIsBoundedAndUsesKnownValues() {
         val settings = LauncherSettings(
             iconSizeDp = 999,
@@ -67,6 +74,7 @@ class LayoutValidationTest {
             dockCount = 20,
             animationSpeed = -4,
             font = "unknown",
+            clockStyle = "unknown",
             wallpaper = "unknown",
             dateFormat = "",
             hiddenPackages = setOf("", "com.example")
@@ -77,7 +85,8 @@ class LayoutValidationTest {
         assertEquals(3, settings.drawerColumns)
         assertEquals(5, settings.dockCount)
         assertEquals(0, settings.animationSpeed)
-        assertEquals("doto", settings.font)
+        assertEquals("system", settings.font)
+        assertEquals("solid", settings.clockStyle)
         assertEquals("plain", settings.wallpaper)
         assertEquals("EEE, d MMM", settings.dateFormat)
         assertEquals(setOf("com.example"), settings.hiddenPackages)

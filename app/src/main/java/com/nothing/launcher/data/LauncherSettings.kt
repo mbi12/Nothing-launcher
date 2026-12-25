@@ -7,10 +7,10 @@ data class LauncherSettings(
     val homeRows: Int = 4,
     val drawerColumns: Int = 4,
     val dockCount: Int = 5,
-    val dockLabels: Boolean = false,
+    val dockLabels: Boolean = true,
     val clock24Hour: Boolean = true,
     val dateFormat: String = "EEE, d MMM",
-    val font: String = "doto",
+    val font: String = "system",
     val darkTheme: Boolean = true,
     val wallpaper: String = "plain",
     val wallpaperUri: String? = null,
@@ -25,7 +25,8 @@ data class LauncherSettings(
     val hiddenPackages: Set<String> = emptySet(),
     val iconPack: String = "",
     val showWeather: Boolean = false,
-    val onboardingComplete: Boolean = false
+    val onboardingComplete: Boolean = false,
+    val clockStyle: String = "solid"
 ) {
     /** Defensive bounds for values read from disk; backup import validates before this. */
     fun sanitized(): LauncherSettings = copy(
@@ -35,7 +36,8 @@ data class LauncherSettings(
         drawerColumns = drawerColumns.coerceIn(3, 6),
         dockCount = dockCount.coerceIn(4, 5),
         dateFormat = dateFormat.takeIf { it.isNotBlank() && it.length <= 64 } ?: "EEE, d MMM",
-        font = if (font == "system") "system" else "doto",
+        font = if (font == "doto") "doto" else "system",
+        clockStyle = if (clockStyle == "dots") "dots" else "solid",
         wallpaper = if (wallpaper in setOf("plain", "dots", "grid", "system", "custom")) wallpaper else "plain",
         animationSpeed = animationSpeed.coerceIn(0, 2),
         hiddenPackages = hiddenPackages.filter { it.isNotBlank() }.toSet(),

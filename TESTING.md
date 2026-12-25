@@ -4,18 +4,20 @@
 
 | Check | Result | Meaning / limit |
 |---|---|---|
-| XML well-formedness scan | Passed locally | All source XML files parsed successfully after the latest edits. |
-| AAPT2 resource compilation | Passed locally | Layouts, drawables, values, PNG wallpaper tiles, and XML resources compiled during the earlier resource check. |
-| Standalone AAPT2 resource link | Passed earlier with temporary platform-theme substitutions | AndroidX AARs were unavailable locally, so `Theme.AppCompat` and its attributes were replaced only in a temporary copy. The delivered project uses real AndroidX dependencies in CI. |
-| Real clean Gradle build | **Passed in GitHub Actions** | `clean testDebugUnitTest assembleDebug assembleDebugAndroidTest` resolved real AGP/AndroidX dependencies, compiled production and instrumentation sources, ran JVM tests, and assembled the debug APK. |
-| JVM test-report validation | **Passed in GitHub Actions** | CI requires result XML, at least one test, and zero failures/errors; the summary is uploaded with the reports. Signed artifact download was unavailable in the sandbox, so per-test output was not inspected locally. |
-| APK badging and signature | **Passed on the CI runner** | AAPT2 confirmed the debug package and launchable `MainActivity`; `apksigner verify --print-certs` passed. SHA-256 and badging are uploaded with `Nothing-Launcher-debug`. This is not installation or release-signing verification. |
-| Manifest/resource reference checks | Passed earlier locally | The resource-only check confirmed package, minSdk 26, targetSdk 34, HOME/LAUNCHER declarations, and no missing production `R.*` references. CI independently compiles the current resources/manifest. |
-| Full Kotlin source compiler check | Passed locally with temporary stubs | All current production Kotlin sources compiled with zero errors against Android 34 plus out-of-repo AndroidX API stubs. Real AGP compilation in CI is the authoritative dependency check. |
-| Local pure logic tests | 8 passed | Four original search/glyph/grid tests plus four multi-touch/gesture state tests executed with a temporary lightweight JUnit-compatible runner. |
-| Physical device / EMUI / emulator tests | **Not run** | No device or emulator was available. The CI APK was not installed or launched. |
+| Current XML well-formedness scan | **Passed locally** | All 30 source XML files parsed successfully after the latest edits. |
+| Current AAPT2 resource compilation | **Passed locally** | Current layouts, drawables, values, wallpaper assets, and XML resources compiled successfully. |
+| Current standalone AAPT2 resource link | **Passed locally with temporary AppCompat substitutions** | AndroidX AARs were unavailable locally, so only a temporary copy replaced the AppCompat parent and declared its two attributes. The delivered project is unchanged and still requires real AndroidX/AGP validation. |
+| Current manifest/resource reference audit | **Passed locally** | Fresh R.java contained 157 fields; all 63 production `R.*` references resolved, with `missing=[]`. This is supplementary to real Gradle resource linking. |
+| Current Kotlin source compiler check | **Passed locally with temporary stubs** | All production sources and all 21 JVM test sources compiled against Android 34 plus out-of-repo AndroidX API stubs. Test compilation used Kotlin friend paths like Gradle. This does not prove real dependency resolution or runtime behavior. |
+| Current local pure tests | **16 passed** | Search/glyph/grid, gesture, migration, component-validation, and settings-default/bounds tests passed. Five JSON-dependent layout/backup tests were not executed locally. |
+| Current real clean Gradle build | **Pending hosted CI** | No real Gradle/AGP build has run for the redesigned sources. Temporary stubs are not a substitute. |
+| Current JVM test-report validation | **Pending hosted CI** | The suite contains 21 JVM tests. No hosted result is claimed until the current commit finishes CI. |
+| Current APK badging and signature | **Pending hosted CI** | No redesigned APK has been assembled or verified. |
+| Earlier baseline real Gradle build | **Passed in GitHub Actions** | Baseline commit `fd865bd51e1413922694ba5402eebadec6b33b45`, run `51850146195`, passed `clean testDebugUnitTest assembleDebug assembleDebugAndroidTest`. This does not cover the redesign. |
+| Earlier baseline JVM/APK checks | **Passed in GitHub Actions** | Baseline run reported 13 tests, zero failures/errors/skips, verified debug badging/signature, and uploaded artifacts. It is historical evidence only. |
+| Physical device / EMUI / emulator tests | **Not run** | No device or emulator was available. No baseline or redesigned APK was installed or launched; readability and visual behavior remain unverified. |
 
-The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one. GitHub Actions artifact metadata is visible, but this sandbox's signed blob downloads fail with `EOF`; use the Actions artifact in a browser or build locally.
+The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one. Signed CI artifact downloads failed with `EOF` in this sandbox; use a browser or build locally.
 
 ## Automated tests included in the project
 
@@ -32,8 +34,14 @@ The temporary compiler stubs, downloaded tools, and linked resource-only validat
 - `app/src/test/java/com/nothing/launcher/LayoutValidationTest.kt`
   - page/dock/widget JSON round trip
   - duplicate slot, malformed component, invalid span, and system-widget rejection
-  - component validation and defensive settings bounds
+  - component validation, readable visual defaults, and defensive settings bounds
   - uses a test-only JVM `org.json` dependency; it is not packaged in the APK
+- `app/src/test/java/com/nothing/launcher/LegacyVisualMigrationTest.kt`
+  - exact legacy-default migration, fresh defaults, partial-choice preservation
+  - explicit clock-choice preservation and saved-version behavior
+- `app/src/test/java/com/nothing/launcher/BackupManagerTest.kt`
+  - clock-style round trip and older-backup digital default
+  - unknown clock-style rejection
 - `app/src/androidTest/java/com/nothing/launcher/LayoutJsonTest.kt`
   - instrumentation source for page/dock/widget JSON round trip and corrupt/unsupported schema rejection
   - compiled by CI; not executed without a device/emulator
@@ -48,6 +56,18 @@ Run them in Android Studio or with:
 ## Required functional device matrix
 
 Do not mark the project release-ready until every applicable row is tested on Android 10/EMUI 12 and at least one newer Android version.
+
+### Readable visual defaults and migration
+
+- [ ] Fresh install defaults to system sans, digital clock, visible dock labels, and recognizable installed artwork.
+- [ ] Dot clock, Doto, and dot wallpaper work only when explicitly selected; switching back restores readable defaults.
+- [ ] An existing install with the exact legacy Doto/hidden-label/no-clock-style combination migrates once; later choices survive restart.
+- [ ] Partially customized legacy settings are not overwritten by the migration.
+- [ ] Home, dock, drawer, handle, page indicator, clock, settings, and onboarding have clear hierarchy and usable contrast in dark and light themes.
+- [ ] Long labels, non-Latin text, large system font sizes, narrow screens, and short landscape screens do not clip controls; onboarding buttons remain reachable by scrolling.
+- [ ] Four/five dock slots remain fully visible after rotation and inset changes; large icon settings do not clip dock labels.
+- [ ] Digital clock and AM/PM text fit narrow widgets; optional dot clock remains legible.
+- [ ] Installed icons, missing icon-pack entries, uninstalled packs, and geometric/monogram fallbacks render without stale recycled artwork.
 
 ### Discovery and launching
 
@@ -64,7 +84,7 @@ Do not mark the project release-ready until every applicable row is tested on An
 - [ ] Clear search restores the complete list; hidden apps remain excluded.
 - [ ] Change drawer columns and alphabetical setting; rotate the device.
 - [ ] Scroll a device with 100+ apps; inspect dropped frames and icon-cache behavior.
-- [ ] Verify common glyphs, unknown-app fallback, and an installed standard icon pack; uninstall the pack and verify fallback.
+- [ ] Verify installed artwork, geometric/monogram fallback, and an installed standard icon pack; uninstall the pack and verify safe fallback.
 
 ### Home, pages, dock, and widgets
 
@@ -82,8 +102,9 @@ Do not mark the project release-ready until every applicable row is tested on An
 ### Settings, gestures, and system integration
 
 - [ ] Change every setting, force-stop/relaunch, and verify persistence and live application.
-- [ ] Export backup, reset/wipe launcher data, import it, and compare layout/settings.
-- [ ] Import malformed and wrong-schema backup files; verify graceful rejection.
+- [ ] Export backup, reset/wipe launcher data, import it, and compare layout/settings, including clock style.
+- [ ] Restore an older schema-1 backup without `clockStyle`; verify the digital default and all other settings.
+- [ ] Import malformed, invalid-clock-style, and wrong-schema backup files; verify graceful rejection.
 - [ ] Set default home through the role prompt and through EMUI Settings; switch away and back.
 - [ ] Test swipe up, swipe down, double-tap app, double-tap lock, and pinch with each gesture enabled/disabled.
 - [ ] Verify double-tap on an app icon does not additionally trigger the empty-home gesture.
