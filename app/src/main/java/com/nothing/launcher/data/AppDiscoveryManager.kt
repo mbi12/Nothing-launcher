@@ -18,9 +18,19 @@ import java.util.Locale
 /** Discovers real LAUNCHER activities and refreshes on package add/remove/replace. */
 class AppDiscoveryManager(
     private val context: Context,
-    private val onChanged: (List<AppEntry>) -> Unit,
-    private val onError: (Throwable) -> Unit = {}
+    private val onChanged: (List<AppEntry>) -> Unit
 ) {
+    private var onError: (Throwable) -> Unit = {}
+
+    /** Secondary overload keeps the original trailing-lambda constructor source-compatible. */
+    constructor(
+        context: Context,
+        onChanged: (List<AppEntry>) -> Unit,
+        onError: (Throwable) -> Unit
+    ) : this(context, onChanged) {
+        this.onError = onError
+    }
+
     private val pm = context.packageManager
     @Volatile var apps: List<AppEntry> = emptyList()
         private set

@@ -1,8 +1,6 @@
 package com.nothing.launcher.home
 
-import android.app.AlertDialog
 import android.content.ClipData
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.DragEvent
@@ -34,7 +32,6 @@ import com.nothing.launcher.ui.ThemeManager
 import com.nothing.launcher.widget.NothingWidgetView
 import com.nothing.launcher.widget.WeatherRepository
 import com.nothing.launcher.widget.WidgetViewFactory
-import java.util.UUID
 
 /** Coordinates pages, shortcuts, dock, editing, drag/drop and widget placement. */
 class HomeScreenManager(
