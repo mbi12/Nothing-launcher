@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nothing Launcher</string>
+    <string name="accessibility_service_label">Nothing Launcher Gestures</string>
+    <string name="accessibility_service_description">Optional: enables swipe-down notifications and double-tap lock. Nothing Launcher never requires this to run.</string>
+
+    <string name="onboarding_title">NOTHING\nLAUNCHER</string>
+    <string name="onboarding_body">A minimalist, dot-matrix home screen inspired by Nothing OS.\n\nSet it as your default home app to get started. You can change this anytime in Settings > Apps > Default apps > Home app.</string>
+    <string name="onboarding_set_default">Set as default home app</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_note">No Google account needed. No background services. Works on EMUI 12 / Android 10 and above.</string>
+
+    <string name="search_hint">Search apps</string>
+    <string name="no_apps_found">No apps found</string>
+    <string name="app_info">App info</string>
+    <string name="uninstall">Uninstall</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="section_home">Home Screen</string>
+    <string name="section_drawer">App Drawer</string>
+    <string name="section_icons">Icons</string>
+    <string name="section_clock">Clock &amp; Date</string>
+    <string name="section_theme">Theme &amp; Wallpaper</string>
+    <string name="section_gestures">Gestures</string>
+    <string name="section_hidden">Hidden Apps</string>
+    <string name="section_advanced">Advanced</string>
+
+    <string name="setting_icon_size">Icon size</string>
+    <string name="setting_grid_columns">Home grid columns</string>
+    <string name="setting_grid_rows">Home grid rows</string>
+    <string name="setting_dock_labels">Dock labels</string>
+    <string name="setting_clock_24h">24-hour clock</string>
+    <string name="setting_date_format">Date format</string>
+    <string name="setting_font">Dot-matrix font</string>
+    <string name="setting_theme_dark">Dark theme (pure black)</string>
+    <string name="setting_wallpaper">Wallpaper</string>
+    <string name="setting_drawer_columns">Drawer grid columns</string>
+    <string name="setting_drawer_sort">Sort drawer alphabetically</string>
+    <string name="setting_animation_speed">Animation speed</string>
+    <string name="setting_swipe_up">Swipe up: open app drawer</string>
+    <string name="setting_swipe_down">Swipe down: notifications (needs Accessibility)</string>
+    <string name="setting_double_tap_lock">Double-tap: lock screen (needs Accessibility)</string>
+    <string name="setting_double_tap_app">Double-tap: open app</string>
+    <string name="setting_pinch_edit">Pinch: enter edit mode</string>
+    <string name="setting_hidden_apps">Hidden applications</string>
+    <string name="setting_backup">Backup settings</string>
+    <string name="setting_restore">Restore settings</string>
+    <string name="setting_icon_pack">Icon pack</string>
+    <string name="setting_reset">Reset launcher layout</string>
+    <string name="setting_accessibility">Enable gesture service (Accessibility)</string>
+
+    <string name="edit_mode_hint">Drag to rearrange. Tap + to add. Drag to trash to remove.</string>
+    <string name="add_page">Add page</string>
+    <string name="remove_page">Remove page</string>
+    <string name="add_shortcut">Add shortcut</string>
+    <string name="add_widget">Add widget</string>
+    <string name="done">Done</string>
+    <string name="weather_unavailable">Weather unavailable</string>
+    <string name="screen_time_unavailable">Grant Usage Access in Settings to see screen time</string>
+    <string name="battery_label">Battery</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="restore_done">Settings restored</string>
+    <string name="restore_failed">Could not restore: invalid backup file</string>
+    <string name="lock_unavailable">Lock needs the Accessibility gesture service. Enable it in Settings > Gestures.</string>
+    <string name="notifications_unavailable">Swipe-down needs the Accessibility gesture service. Enable it in Settings > Gestures.</string>
+</resources>

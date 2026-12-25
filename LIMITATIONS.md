@@ -1,0 +1,42 @@
+# Limitations and honest release notes
+
+## Verification limitation for this handoff
+
+- No debug APK is included. The execution environment had no complete Android SDK/Google Maven toolchain, and outbound access to the normal Android build repositories was unavailable.
+- No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, or EMUI testing is made.
+- Kotlin source and resources were checked with the available compiler/AAPT2 tools, but a normal `./gradlew :app:assembleDebug` still must be run in Android Studio. See `TESTING.md` for the exact checks and their limits.
+
+## Android platform restrictions
+
+1. **Swipe-down for notifications:** an ordinary launcher cannot programmatically expand the system notification shade. The optional implementation uses an Accessibility service that the user must enable manually. If it is disabled, the launcher explains the limitation instead of pretending the gesture worked. EMUI may revoke or restrict accessibility services.
+2. **Double-tap lock:** this also requires the optional Accessibility service and Android 9+ (`GLOBAL_ACTION_LOCK_SCREEN`). It is not available as a normal launcher API and is not forced on the user. Device Admin was deliberately not requested.
+3. **System widgets:** `AppWidgetHost` is implemented, including picker, bind, configure, hosting, and deletion. Widget behavior still depends on each provider and OEM. A provider can reject binding, require a configuration screen, or render differently on EMUI. Failures show a placeholder rather than crashing.
+4. **Package visibility:** Android 11+ visibility rules are addressed with launcher/home/icon-pack `<queries>`. A device or OEM that further restricts package queries can reduce the apps visible to the drawer. The target P40/API 29 does not use the newer visibility enforcement.
+5. **Wallpapers:** system wallpaper uses the normal `SHOW_WALLPAPER` window flag. Live-wallpaper behavior, wallpaper colors, and EMUI's launcher transitions are controlled by the system. Custom wallpaper access is URI-based and can be revoked by the user.
+6. **Gesture navigation:** window insets are handled for status/navigation bars, but OEM gesture areas and EMUI's own launcher gestures can conflict with launcher gestures. Three-button and gesture navigation both need on-device verification.
+
+## Design and licensing
+
+- The proprietary Nothing OS font and original Nothing icon artwork are not bundled. The clock and common icons are original dot-matrix drawings. **Doto** is bundled as an OFL-licensed alternative; its license is included under `app/src/main/assets/fonts/`.
+- The light theme is intentionally monochrome (white/black/grey), while the default dark theme uses pure black. Bundled wallpaper patterns have dark and light variants.
+- Automatic dotted conversion is not identical to a designer-drawn Nothing icon pack. Common apps use hand-designed glyphs; unsupported icons use alpha/contrast sampling with a monogram fallback. Complex artwork can therefore look different from the original app icon.
+- Icon packs are supported through common `appfilter.xml` conventions and standard pack-discovery intents. Proprietary pack formats, dynamic icon-pack APIs, and every third-party pack cannot be guaranteed.
+
+## Data and optional services
+
+- Weather requires network access and a usable last-known location. It uses Open-Meteo without an API key or Play Services. No continuous location polling is performed; offline/permission-denied states are shown. Weather data is cached for the last successful response.
+- Music controls depend on Android exposing an active `MediaSession` and the user granting notification access. Some apps/OEMs do not expose sessions or accept transport controls.
+- Screen Time depends on Usage Access and the data retained by Android's `UsageStatsManager`. It is a device-reported estimate, not a tamper-proof parental-control measure.
+- Calendar is a real current-month date grid. It does not read private calendar events and therefore does not request calendar permission.
+- Backup is a versioned JSON file containing launcher settings/layout, not a backup of other apps or their data. Restoring a component whose app is no longer installed leaves no fake launch action; reconciliation removes unavailable shortcuts.
+
+## Performance and OEM behavior
+
+- The launcher has no ordinary background service, wake lock, location loop, or clock polling loop. Optional Accessibility/notification services are bound by Android only after the user enables them. Short icon/weather coroutines run only when requested.
+- Actual cold-start time, RAM use, battery drain, drag/drop smoothness, and 60 fps scrolling must be measured on the target device. A first-frame timing log is included for that measurement.
+- EMUI process management, AppGallery packages, custom icon shapes, and Huawei's default-app prompts can differ from stock Android. These require physical-device QA before release.
+- Drag between pages uses page-edge detection and Android's native drag/drop framework. Fast drags near an edge can be OEM/animation-timing sensitive and should be tested on the P40.
+
+## Security and scope
+
+No root access, protected-system modification, device-owner privilege, accessibility content collection, or Google Play Services dependency is used. The optional accessibility service does not retrieve window content. The notification listener is used only to authorize media-session access; notification content is not displayed or stored.

@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_black">
+
+    <ImageView
+        android:id="@+id/wallpaperImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/wallpaperScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#99000000"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/homeContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Clock header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="32dp"
+            android:paddingBottom="12dp">
+
+            <com.nothing.launcher.ui.DotMatrixClockView
+                android:id="@+id/clockView"
+                android:layout_width="wrap_content"
+                android:layout_height="72dp" />
+
+            <TextView
+                android:id="@+id/dateText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/nothing_white"
+                android:textSize="14sp"
+                android:letterSpacing="0.08"
+                android:paddingTop="8dp" />
+
+            <TextView
+                android:id="@+id/weatherText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/nothing_grey_text"
+                android:textSize="12sp"
+                android:paddingTop="4dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/nothing_grey_divider"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp" />
+
+        <!-- Pages -->
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/homePager"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- Page indicator -->
+        <LinearLayout
+            android:id="@+id/pageIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="horizontal"
+            android:padding="8dp" />
+
+        <!-- Edit mode toolbar: horizontally scrollable on narrow Huawei screens. -->
+        <HorizontalScrollView
+            android:id="@+id/editToolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="8dp">
+
+            <Button android:id="@+id/btnAddShortcut" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/add_shortcut" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnAddWidget" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/add_widget" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnAddPage" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/add_page" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnRemovePage" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/remove_page" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnMovePageLeft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="←" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnMovePageRight" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="→" android:background="@null" android:textColor="@color/nothing_white" />
+            <Button android:id="@+id/btnDoneEdit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/done" android:background="@null" android:textColor="@color/nothing_white" />
+        </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/trashZone"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="DRAG HERE TO REMOVE"
+            android:textColor="@color/nothing_grey_text"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/nothing_grey_divider"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp" />
+
+        <TextView
+            android:id="@+id/drawerHandle"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center"
+            android:text="APPS  ↑"
+            android:textColor="@color/nothing_grey_text"
+            android:textSize="11sp"
+            android:letterSpacing="0.2"
+            android:background="?android:attr/selectableItemBackground" />
+
+        <!-- Dock -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/dockRecycler"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/dock_height"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp" />
+
+        <!-- Settings shortcut row -->
+        <TextView
+            android:id="@+id/settingsLink"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="SETTINGS"
+            android:textColor="@color/nothing_grey_text"
+            android:textSize="11sp"
+            android:letterSpacing="0.2"
+            android:padding="12dp" />
+    </LinearLayout>
+
+    <!-- App drawer container (hidden by default) -->
+    <FrameLayout
+        android:id="@+id/drawerContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_black"
+        android:visibility="gone" />
+</FrameLayout>

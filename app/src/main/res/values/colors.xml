@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nothing_black">#000000</color>
+    <color name="nothing_white">#FFFFFF</color>
+    <color name="nothing_grey_divider">#2A2A2A</color>
+    <color name="nothing_grey_text">#9E9E9E</color>
+    <color name="nothing_grey_dark">#1A1A1A</color>
+    <color name="nothing_light_bg">#FFFFFF</color>
+    <color name="nothing_light_text">#000000</color>
+    <color name="nothing_light_divider">#E0E0E0</color>
+</resources>

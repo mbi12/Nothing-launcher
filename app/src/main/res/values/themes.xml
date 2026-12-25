@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NothingLauncher" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/nothing_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/nothing_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="colorPrimary">@color/nothing_white</item>
+        <item name="colorAccent">@color/nothing_white</item>
+    </style>
+    <style name="Theme.NothingLauncher.Light" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/nothing_light_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/nothing_light_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="colorPrimary">@color/nothing_light_text</item>
+        <item name="colorAccent">@color/nothing_light_text</item>
+    </style>
+</resources>
