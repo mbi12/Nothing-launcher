@@ -26,4 +26,19 @@ data class LauncherSettings(
     val iconPack: String = "",
     val showWeather: Boolean = false,
     val onboardingComplete: Boolean = false
-)
+) {
+    /** Defensive bounds for values read from disk; backup import validates before this. */
+    fun sanitized(): LauncherSettings = copy(
+        iconSizeDp = iconSizeDp.coerceIn(40, 80),
+        homeColumns = homeColumns.coerceIn(3, 6),
+        homeRows = homeRows.coerceIn(3, 6),
+        drawerColumns = drawerColumns.coerceIn(3, 6),
+        dockCount = dockCount.coerceIn(4, 5),
+        dateFormat = dateFormat.takeIf { it.isNotBlank() && it.length <= 64 } ?: "EEE, d MMM",
+        font = if (font == "system") "system" else "doto",
+        wallpaper = if (wallpaper in setOf("plain", "dots", "grid", "system", "custom")) wallpaper else "plain",
+        animationSpeed = animationSpeed.coerceIn(0, 2),
+        hiddenPackages = hiddenPackages.filter { it.isNotBlank() }.toSet(),
+        doubleTapComponent = doubleTapComponent?.takeIf { it.isNotBlank() }
+    )
+}

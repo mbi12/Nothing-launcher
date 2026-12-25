@@ -26,7 +26,47 @@ jobs:
       - name: Run unit tests and assemble debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug 2>&1 | tee gradle-build.log
+          ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleDebug assembleDebugAndroidTest 2>&1 | tee gradle-build.log
+
+      - name: Verify JVM test reports
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          files = glob.glob('app/build/test-results/testDebugUnitTest/*.xml')
+          if not files:
+              raise SystemExit('No JVM test result XML files were produced')
+          tests = failures = errors = skipped = 0
+          for path in files:
+              root = ET.parse(path).getroot()
+              tests += int(root.attrib.get('tests', 0))
+              failures += int(root.attrib.get('failures', 0))
+              errors += int(root.attrib.get('errors', 0))
+              skipped += int(root.attrib.get('skipped', 0))
+          print(f'JVM tests: {tests}, failures: {failures}, errors: {errors}, skipped: {skipped}')
+          if tests == 0 or failures or errors:
+              raise SystemExit('JVM test verification failed')
+          with open('test-summary.txt', 'w') as out:
+              out.write(f'JVM tests: {tests}, failures: {failures}, errors: {errors}, skipped: {skipped}\n')
+          PY
+
+      - name: Verify debug APK
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/debug -name '*.apk' -type f -print -quit)
+          test -n "$apk"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          aapt2=$(find "$sdk/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          apksigner=$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$aapt2"
+          test -n "$apksigner"
+          "$aapt2" dump badging "$apk" | tee apk-badging.txt
+          grep -q "package: name='com.nothing.launcher.debug'" apk-badging.txt
+          grep -q "launchable-activity:.*name='com.nothing.launcher.MainActivity'" apk-badging.txt
+          "$apksigner" verify --print-certs "$apk"
+          sha256sum "$apk" | tee apk-sha256.txt
+          cat apk-badging.txt apk-sha256.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report Gradle diagnostics
         if: failure()
@@ -50,12 +90,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-results
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            test-summary.txt
           if-no-files-found: ignore
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Nothing-Launcher-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            apk-badging.txt
+            apk-sha256.txt
           if-no-files-found: error

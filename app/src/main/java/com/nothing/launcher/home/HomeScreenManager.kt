@@ -5,9 +5,6 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.provider.MediaStore
-import android.provider.Settings
 import android.view.DragEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -27,6 +24,7 @@ import com.nothing.launcher.icon.IconEngine
 import com.nothing.launcher.model.AppEntry
 import com.nothing.launcher.model.HomePage
 import com.nothing.launcher.model.LauncherLayout
+import com.nothing.launcher.model.LayoutJson
 import com.nothing.launcher.model.Shortcut
 import com.nothing.launcher.model.WidgetPlacement
 import com.nothing.launcher.model.WidgetType
@@ -115,42 +113,35 @@ class HomeScreenManager(
         }
         val dockMismatch = layoutStore.value.dock.size != settings.dockCount
         if (!layoutStore.value.initialized) {
-            ensureDefaults()
+            if (!ensureDefaults()) actions.message("Home layout is not available yet")
         } else if (old.homeColumns != settings.homeColumns || old.homeRows != settings.homeRows ||
             old.dockCount != settings.dockCount || invalidSlots || dockMismatch) {
-            layoutStore.update { layout ->
+            val saved = layoutStore.update { layout ->
                 reflow(layout, settings.homeColumns, settings.homeRows)
                 while (layout.dock.size < settings.dockCount) layout.dock.add(null)
                 while (layout.dock.size > settings.dockCount) layout.dock.removeAt(layout.dock.lastIndex)
             }
+            if (!saved) actions.message("Could not save the home layout")
         }
         pageAdapter.submit(layoutStore.value, settings)
         dockAdapter.submit(layoutStore.value, settings)
         updateIndicator(pager.currentItem)
     }
 
-    fun reconcile() {
-        layoutStore.update { layout ->
-            layout.pages.forEach { page ->
-                page.shortcuts.removeAll { discovery.find(it.component) == null }
-            }
-            for (i in layout.dock.indices) {
-                val component = layout.dock[i]
-                if (component != null && !discovery.isInstalled(component)) layout.dock[i] = null
-            }
+    fun reconcile(): Boolean = layoutStore.update { layout ->
+        layout.pages.forEach { page ->
+            page.shortcuts.removeAll { discovery.find(it.component) == null }
+        }
+        for (i in layout.dock.indices) {
+            val component = layout.dock[i]
+            if (component != null && !discovery.isInstalled(component)) layout.dock[i] = null
         }
     }
 
-    private fun ensureDefaults() {
-        val intents = listOf(
-            Intent(Intent.ACTION_DIAL),
-            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
-            Intent(MediaStore.ACTION_IMAGE_CAPTURE),
-            Intent(Settings.ACTION_SETTINGS)
-        )
+    private fun ensureDefaults(): Boolean {
         // These are resolved system/user activities, never hardcoded package launches.
-        val resolved = intents.map { discovery.resolveIntent(it)?.id }
+        val resolved = AppDiscoveryManager.defaultDockIntents().map { discovery.resolveIntent(it)?.id }
+        if (apps.isEmpty() && resolved.all { it == null }) return false
         val used = mutableSetOf<String>()
         val dockDefaults = resolved.map { id ->
             val chosen = if (id != null && id !in used) id
@@ -162,7 +153,7 @@ class HomeScreenManager(
         while (dockDefaults.size > settings.dockCount) dockDefaults.removeAt(dockDefaults.lastIndex)
         val shortcuts = apps.filter { it.id !in used }.take(settings.homeColumns * settings.homeRows)
             .mapIndexed { index, app -> Shortcut(app.id, index) }.toMutableList()
-        layoutStore.update { layout ->
+        return layoutStore.update { layout ->
             layout.initialized = true
             layout.dock = dockDefaults
             layout.pages = mutableListOf(HomePage(shortcuts = shortcuts))
@@ -209,45 +200,50 @@ class HomeScreenManager(
     fun toggleEditing() = setEditing(!editing)
     fun currentPage(): Int = pager.currentItem.coerceIn(0, layoutStore.value.pages.lastIndex)
 
-    fun addPage() {
-        if (layoutStore.value.pages.size >= 12) { actions.message("Maximum 12 pages"); return }
-        layoutStore.update { it.pages.add(HomePage()) }
-        pager.setCurrentItem(layoutStore.value.pages.lastIndex, true)
+    fun addPage(): Boolean {
+        if (layoutStore.value.pages.size >= 12) { actions.message("Maximum 12 pages"); return false }
+        val saved = layoutStore.update { it.pages.add(HomePage()) }
+        if (saved) pager.setCurrentItem(layoutStore.value.pages.lastIndex, true)
+        return saved
     }
 
-    fun removeCurrentPage() {
-        if (layoutStore.value.pages.size <= 1) { actions.message("Keep at least one home page"); return }
+    fun removeCurrentPage(): Boolean {
+        if (layoutStore.value.pages.size <= 1) { actions.message("Keep at least one home page"); return false }
         val index = currentPage()
-        layoutStore.value.pages[index].widgets.forEach { widget ->
-            widget.appWidgetId?.let(actions.removeSystemWidget)
+        val removedWidgets = layoutStore.value.pages[index].widgets.toList()
+        val saved = layoutStore.update { it.pages.removeAt(index) }
+        if (saved) {
+            removedWidgets.forEach { widget -> widget.appWidgetId?.let(actions.removeSystemWidget) }
+            pager.setCurrentItem(index.coerceAtMost(layoutStore.value.pages.lastIndex), false)
         }
-        layoutStore.update { it.pages.removeAt(index) }
-        pager.setCurrentItem(index.coerceAtMost(layoutStore.value.pages.lastIndex), false)
+        return saved
     }
 
-    fun moveCurrentPage(direction: Int) {
+    fun moveCurrentPage(direction: Int): Boolean {
         val from = currentPage()
         val to = from + direction
-        if (to !in layoutStore.value.pages.indices) return
-        layoutStore.update { layout ->
+        if (to !in layoutStore.value.pages.indices) return false
+        val saved = layoutStore.update { layout ->
             val page = layout.pages.removeAt(from)
             layout.pages.add(to, page)
         }
-        pager.setCurrentItem(to, false)
+        if (saved) pager.setCurrentItem(to, false)
+        return saved
     }
 
-    fun addShortcut(app: AppEntry) {
+    fun addShortcut(app: AppEntry): Boolean {
         val page = currentPage()
         val capacity = settings.homeColumns * settings.homeRows
         val used = layoutStore.value.pages[page].shortcuts.map { it.slot }.toSet()
         val slot = (0 until capacity).firstOrNull { it !in used }
-        if (slot == null) { actions.message("This page is full — add another page"); return }
-        addShortcutAt(page, slot, app.id)
+        if (slot == null) { actions.message("This page is full — add another page"); return false }
+        return addShortcutAt(page, slot, app.id)
     }
 
-    fun addShortcutAt(page: Int, slot: Int, component: String) {
-        if (page !in layoutStore.value.pages.indices) return
-        layoutStore.update { layout ->
+    fun addShortcutAt(page: Int, slot: Int, component: String): Boolean {
+        if (page !in layoutStore.value.pages.indices || slot !in 0 until settings.homeColumns * settings.homeRows ||
+            !LayoutJson.isValidComponent(component)) return false
+        return layoutStore.update { layout ->
             val target = layout.pages[page]
             val existing = target.shortcuts.firstOrNull { it.slot == slot }
             val previous = layout.pages.flatMap { it.shortcuts }.firstOrNull { it.component == component }
@@ -264,17 +260,21 @@ class HomeScreenManager(
         }
     }
 
-    fun removeShortcut(page: Int, slot: Int) {
-        layoutStore.update { layout ->
-            layout.pages.getOrNull(page)?.shortcuts?.removeAll { it.slot == slot }
+    fun removeShortcut(page: Int, slot: Int): Boolean {
+        if (page !in layoutStore.value.pages.indices || slot !in 0 until settings.homeColumns * settings.homeRows) return false
+        return layoutStore.update { layout ->
+            layout.pages[page].shortcuts.removeAll { it.slot == slot }
         }
     }
 
-    private fun moveShortcut(sourcePage: Int, sourceSlot: Int, targetPage: Int, targetSlot: Int) {
-        if (sourcePage == targetPage && sourceSlot == targetSlot) return
-        layoutStore.update { layout ->
-            val source = layout.pages.getOrNull(sourcePage) ?: return@update
-            val target = layout.pages.getOrNull(targetPage) ?: return@update
+    private fun moveShortcut(sourcePage: Int, sourceSlot: Int, targetPage: Int, targetSlot: Int): Boolean {
+        if (sourcePage == targetPage && sourceSlot == targetSlot) return true
+        if (sourcePage !in layoutStore.value.pages.indices || targetPage !in layoutStore.value.pages.indices ||
+            sourceSlot !in 0 until settings.homeColumns * settings.homeRows ||
+            targetSlot !in 0 until settings.homeColumns * settings.homeRows) return false
+        return layoutStore.update { layout ->
+            val source = layout.pages[sourcePage]
+            val target = layout.pages[targetPage]
             val moving = source.shortcuts.firstOrNull { it.slot == sourceSlot } ?: return@update
             val occupant = target.shortcuts.firstOrNull { it.slot == targetSlot }
             source.shortcuts.remove(moving)
@@ -287,30 +287,35 @@ class HomeScreenManager(
         }
     }
 
-    fun setDockSlot(slot: Int, app: AppEntry) {
-        layoutStore.update { layout ->
-            while (layout.dock.size <= slot) layout.dock.add(null)
+    fun setDockSlot(slot: Int, app: AppEntry): Boolean {
+        if (slot !in 0 until settings.dockCount || !LayoutJson.isValidComponent(app.id)) return false
+        return layoutStore.update { layout ->
+            while (layout.dock.size < settings.dockCount) layout.dock.add(null)
+            while (layout.dock.size > settings.dockCount) layout.dock.removeAt(layout.dock.lastIndex)
             val old = layout.dock.indexOf(app.id)
             if (old >= 0 && old != slot) layout.dock[old] = layout.dock[slot]
             layout.dock[slot] = app.id
         }
     }
 
-    fun addWidget(page: Int, placement: WidgetPlacement) {
-        layoutStore.update { layout -> layout.pages.getOrNull(page)?.widgets?.add(placement) }
+    fun addWidget(page: Int, placement: WidgetPlacement): Boolean {
+        if (page !in layoutStore.value.pages.indices) return false
+        return layoutStore.update { layout -> layout.pages[page].widgets.add(placement) }
     }
 
-    fun removeWidget(page: Int, placement: WidgetPlacement) {
-        placement.appWidgetId?.let(actions.removeSystemWidget)
-        layoutStore.update { layout -> layout.pages.getOrNull(page)?.widgets?.removeAll { it.id == placement.id } }
+    fun removeWidget(page: Int, placement: WidgetPlacement): Boolean {
+        val existing = layoutStore.value.pages.getOrNull(page)?.widgets?.firstOrNull { it.id == placement.id } ?: return false
+        val saved = layoutStore.update { layout -> layout.pages[page].widgets.removeAll { it.id == placement.id } }
+        if (saved) existing.appWidgetId?.let(actions.removeSystemWidget)
+        return saved
     }
 
-    fun resizeWidget(page: Int, placement: WidgetPlacement) {
-        layoutStore.update { layout ->
-            layout.pages.getOrNull(page)?.widgets?.firstOrNull { it.id == placement.id }?.let { old ->
-                val index = layout.pages[page].widgets.indexOf(old)
-                layout.pages[page].widgets[index] = old.copy(span = if (old.span == 1) 2 else 1)
-            }
+    fun resizeWidget(page: Int, placement: WidgetPlacement): Boolean {
+        if (layoutStore.value.pages.getOrNull(page)?.widgets?.none { it.id == placement.id } != false) return false
+        return layoutStore.update { layout ->
+            val widgets = layout.pages[page].widgets
+            val index = widgets.indexOfFirst { it.id == placement.id }
+            if (index >= 0) widgets[index] = widgets[index].copy(span = if (widgets[index].span == 1) 2 else 1)
         }
     }
 

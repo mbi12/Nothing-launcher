@@ -2,6 +2,7 @@ package com.nothing.launcher.model
 
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 
 /** A real launcher activity reported by PackageManager. Never a sample app. */
 data class AppEntry(
@@ -9,14 +10,17 @@ data class AppEntry(
     val className: String,
     val label: String,
     val categories: List<String> = emptyList(),
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val launchAction: String = Intent.ACTION_MAIN,
+    val launchData: String? = null
 ) {
     val component: ComponentName get() = ComponentName(packageName, className)
     val id: String get() = component.flattenToString()
 
-    fun launchIntent(): Intent = Intent(Intent.ACTION_MAIN)
-        // Explicit components also work for resolved system activities that are not LAUNCHER activities.
+    fun launchIntent(): Intent = Intent(launchAction)
+        // Keep the resolved action/data for non-LAUNCHER dock activities (DIAL, SENDTO, VIEW…).
         .setComponent(component)
+        .apply { if (launchData != null) data = Uri.parse(launchData) }
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 }
 

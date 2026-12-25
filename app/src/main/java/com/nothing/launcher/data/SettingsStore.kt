@@ -1,107 +1,104 @@
 package com.nothing.launcher.data
 
 import android.content.Context
+import android.util.Log
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore by preferencesDataStore(name = "launcher_settings")
 
 class SettingsStore(private val context: Context) {
-    val settings: Flow<LauncherSettings> = context.settingsDataStore.data.map { p ->
-        LauncherSettings(
-            iconSizeDp = p[Keys.ICON_SIZE] ?: 56,
-            homeColumns = p[Keys.HOME_COLUMNS] ?: 4,
-            homeRows = p[Keys.HOME_ROWS] ?: 4,
-            drawerColumns = p[Keys.DRAWER_COLUMNS] ?: 4,
-            dockCount = (p[Keys.DOCK_COUNT] ?: 5).coerceIn(4, 5),
-            dockLabels = p[Keys.DOCK_LABELS] ?: false,
-            clock24Hour = p[Keys.CLOCK_24] ?: true,
-            dateFormat = p[Keys.DATE_FORMAT] ?: "EEE, d MMM",
-            font = p[Keys.FONT] ?: "doto",
-            darkTheme = p[Keys.DARK_THEME] ?: true,
-            wallpaper = p[Keys.WALLPAPER] ?: "plain",
-            wallpaperUri = p[Keys.WALLPAPER_URI],
-            drawerSort = p[Keys.DRAWER_SORT] ?: true,
-            animationSpeed = (p[Keys.ANIMATION_SPEED] ?: 1).coerceIn(0, 2),
-            swipeUp = p[Keys.SWIPE_UP] ?: true,
-            swipeDown = p[Keys.SWIPE_DOWN] ?: false,
-            doubleTapLock = p[Keys.DOUBLE_TAP_LOCK] ?: false,
-            doubleTapApp = p[Keys.DOUBLE_TAP_APP] ?: false,
-            doubleTapComponent = p[Keys.DOUBLE_TAP_COMPONENT],
-            pinchEdit = p[Keys.PINCH_EDIT] ?: true,
-            hiddenPackages = p[Keys.HIDDEN] ?: emptySet(),
-            iconPack = p[Keys.ICON_PACK] ?: "",
-            showWeather = p[Keys.SHOW_WEATHER] ?: false,
-            onboardingComplete = p[Keys.ONBOARDING] ?: false
-        )
+    val settings: Flow<LauncherSettings> = context.settingsDataStore.data
+        .catch { error ->
+            Log.e(TAG, "Settings could not be read; using defaults", error)
+            emit(emptyPreferences())
+        }
+        .map { preferences -> read(preferences) }
+
+    /** DataStore's edit is atomic; false means the caller must not claim a successful save. */
+    suspend fun update(transform: (LauncherSettings) -> LauncherSettings): Boolean = try {
+        context.settingsDataStore.edit { preferences ->
+            val old = read(preferences)
+            val updated = transform(old).sanitized()
+            write(preferences, updated)
+            // Synchronous first-run routing cache; DataStore remains the source of truth.
+            val cached = context.getSharedPreferences("launcher_state", Context.MODE_PRIVATE)
+                .edit().putBoolean("onboarding_complete", updated.onboardingComplete).commit()
+            if (!cached) throw IllegalStateException("Could not update onboarding state")
+        }
+        true
+    } catch (error: Throwable) {
+        Log.e(TAG, "Could not persist settings", error)
+        false
     }
 
-    suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
-        context.settingsDataStore.edit { prefs ->
-            val old = LauncherSettings(
-                iconSizeDp = prefs[Keys.ICON_SIZE] ?: 56,
-                homeColumns = prefs[Keys.HOME_COLUMNS] ?: 4,
-                homeRows = prefs[Keys.HOME_ROWS] ?: 4,
-                drawerColumns = prefs[Keys.DRAWER_COLUMNS] ?: 4,
-                dockCount = prefs[Keys.DOCK_COUNT] ?: 5,
-                dockLabels = prefs[Keys.DOCK_LABELS] ?: false,
-                clock24Hour = prefs[Keys.CLOCK_24] ?: true,
-                dateFormat = prefs[Keys.DATE_FORMAT] ?: "EEE, d MMM",
-                font = prefs[Keys.FONT] ?: "doto",
-                darkTheme = prefs[Keys.DARK_THEME] ?: true,
-                wallpaper = prefs[Keys.WALLPAPER] ?: "plain",
-                wallpaperUri = prefs[Keys.WALLPAPER_URI],
-                drawerSort = prefs[Keys.DRAWER_SORT] ?: true,
-                animationSpeed = prefs[Keys.ANIMATION_SPEED] ?: 1,
-                swipeUp = prefs[Keys.SWIPE_UP] ?: true,
-                swipeDown = prefs[Keys.SWIPE_DOWN] ?: false,
-                doubleTapLock = prefs[Keys.DOUBLE_TAP_LOCK] ?: false,
-                doubleTapApp = prefs[Keys.DOUBLE_TAP_APP] ?: false,
-                doubleTapComponent = prefs[Keys.DOUBLE_TAP_COMPONENT],
-                pinchEdit = prefs[Keys.PINCH_EDIT] ?: true,
-                hiddenPackages = prefs[Keys.HIDDEN] ?: emptySet(),
-                iconPack = prefs[Keys.ICON_PACK] ?: "",
-                showWeather = prefs[Keys.SHOW_WEATHER] ?: false,
-                onboardingComplete = prefs[Keys.ONBOARDING] ?: false
-            )
-            val n = transform(old)
-            prefs[Keys.ICON_SIZE] = n.iconSizeDp.coerceIn(40, 80)
-            prefs[Keys.HOME_COLUMNS] = n.homeColumns.coerceIn(3, 6)
-            prefs[Keys.HOME_ROWS] = n.homeRows.coerceIn(3, 6)
-            prefs[Keys.DRAWER_COLUMNS] = n.drawerColumns.coerceIn(3, 6)
-            prefs[Keys.DOCK_COUNT] = n.dockCount.coerceIn(4, 5)
-            prefs[Keys.DOCK_LABELS] = n.dockLabels
-            prefs[Keys.CLOCK_24] = n.clock24Hour
-            prefs[Keys.DATE_FORMAT] = n.dateFormat
-            prefs[Keys.FONT] = n.font
-            prefs[Keys.DARK_THEME] = n.darkTheme
-            prefs[Keys.WALLPAPER] = n.wallpaper
-            if (n.wallpaperUri == null) prefs.remove(Keys.WALLPAPER_URI) else prefs[Keys.WALLPAPER_URI] = n.wallpaperUri
-            prefs[Keys.DRAWER_SORT] = n.drawerSort
-            prefs[Keys.ANIMATION_SPEED] = n.animationSpeed.coerceIn(0, 2)
-            prefs[Keys.SWIPE_UP] = n.swipeUp
-            prefs[Keys.SWIPE_DOWN] = n.swipeDown
-            prefs[Keys.DOUBLE_TAP_LOCK] = n.doubleTapLock
-            prefs[Keys.DOUBLE_TAP_APP] = n.doubleTapApp
-            if (n.doubleTapComponent == null) prefs.remove(Keys.DOUBLE_TAP_COMPONENT) else prefs[Keys.DOUBLE_TAP_COMPONENT] = n.doubleTapComponent
-            prefs[Keys.PINCH_EDIT] = n.pinchEdit
-            prefs[Keys.HIDDEN] = n.hiddenPackages
-            prefs[Keys.ICON_PACK] = n.iconPack
-            prefs[Keys.SHOW_WEATHER] = n.showWeather
-            prefs[Keys.ONBOARDING] = n.onboardingComplete
-            // Synchronous first-run routing cache; DataStore remains the source of truth.
-            context.getSharedPreferences("launcher_state", Context.MODE_PRIVATE)
-                .edit().putBoolean("onboarding_complete", n.onboardingComplete).apply()
-        }
+    private fun read(p: Preferences): LauncherSettings = LauncherSettings(
+        iconSizeDp = p[Keys.ICON_SIZE] ?: 56,
+        homeColumns = p[Keys.HOME_COLUMNS] ?: 4,
+        homeRows = p[Keys.HOME_ROWS] ?: 4,
+        drawerColumns = p[Keys.DRAWER_COLUMNS] ?: 4,
+        dockCount = p[Keys.DOCK_COUNT] ?: 5,
+        dockLabels = p[Keys.DOCK_LABELS] ?: false,
+        clock24Hour = p[Keys.CLOCK_24] ?: true,
+        dateFormat = p[Keys.DATE_FORMAT] ?: "EEE, d MMM",
+        font = p[Keys.FONT] ?: "doto",
+        darkTheme = p[Keys.DARK_THEME] ?: true,
+        wallpaper = p[Keys.WALLPAPER] ?: "plain",
+        wallpaperUri = p[Keys.WALLPAPER_URI],
+        drawerSort = p[Keys.DRAWER_SORT] ?: true,
+        animationSpeed = p[Keys.ANIMATION_SPEED] ?: 1,
+        swipeUp = p[Keys.SWIPE_UP] ?: true,
+        swipeDown = p[Keys.SWIPE_DOWN] ?: false,
+        doubleTapLock = p[Keys.DOUBLE_TAP_LOCK] ?: false,
+        doubleTapApp = p[Keys.DOUBLE_TAP_APP] ?: false,
+        doubleTapComponent = p[Keys.DOUBLE_TAP_COMPONENT],
+        pinchEdit = p[Keys.PINCH_EDIT] ?: true,
+        hiddenPackages = p[Keys.HIDDEN] ?: emptySet(),
+        iconPack = p[Keys.ICON_PACK] ?: "",
+        showWeather = p[Keys.SHOW_WEATHER] ?: false,
+        onboardingComplete = p[Keys.ONBOARDING] ?: false
+    ).sanitized()
+
+    private fun write(p: MutablePreferences, n: LauncherSettings) {
+        p[Keys.ICON_SIZE] = n.iconSizeDp
+        p[Keys.HOME_COLUMNS] = n.homeColumns
+        p[Keys.HOME_ROWS] = n.homeRows
+        p[Keys.DRAWER_COLUMNS] = n.drawerColumns
+        p[Keys.DOCK_COUNT] = n.dockCount
+        p[Keys.DOCK_LABELS] = n.dockLabels
+        p[Keys.CLOCK_24] = n.clock24Hour
+        p[Keys.DATE_FORMAT] = n.dateFormat
+        p[Keys.FONT] = n.font
+        p[Keys.DARK_THEME] = n.darkTheme
+        p[Keys.WALLPAPER] = n.wallpaper
+        if (n.wallpaperUri == null) p.remove(Keys.WALLPAPER_URI) else p[Keys.WALLPAPER_URI] = n.wallpaperUri
+        p[Keys.DRAWER_SORT] = n.drawerSort
+        p[Keys.ANIMATION_SPEED] = n.animationSpeed
+        p[Keys.SWIPE_UP] = n.swipeUp
+        p[Keys.SWIPE_DOWN] = n.swipeDown
+        p[Keys.DOUBLE_TAP_LOCK] = n.doubleTapLock
+        p[Keys.DOUBLE_TAP_APP] = n.doubleTapApp
+        if (n.doubleTapComponent == null) p.remove(Keys.DOUBLE_TAP_COMPONENT) else p[Keys.DOUBLE_TAP_COMPONENT] = n.doubleTapComponent
+        p[Keys.PINCH_EDIT] = n.pinchEdit
+        p[Keys.HIDDEN] = n.hiddenPackages
+        p[Keys.ICON_PACK] = n.iconPack
+        p[Keys.SHOW_WEATHER] = n.showWeather
+        p[Keys.ONBOARDING] = n.onboardingComplete
     }
 
     companion object {
+        private const val TAG = "SettingsStore"
+
         private object Keys {
             val ICON_SIZE = intPreferencesKey("icon_size")
             val HOME_COLUMNS = intPreferencesKey("home_columns")

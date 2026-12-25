@@ -70,21 +70,33 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
     private var loadedPack: String? = null
     private var weatherState: WeatherRepository.State = WeatherRepository.State()
     private var weatherEnabledLast = false
+    private var lastDiscoveryErrorAt = 0L
 
     private var pendingWidgetPage = 0
     private var pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var pendingWidgetProvider: ComponentName? = null
 
     private val widgetPick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val allocatedId = pendingWidgetId
+        if (result.resultCode != Activity.RESULT_OK) {
+            cancelPendingWidget()
+            return@registerForActivityResult
+        }
         val data = result.data
-        val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val returnedId = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (result.resultCode != Activity.RESULT_OK || id == AppWidgetManager.INVALID_APPWIDGET_ID) return@registerForActivityResult
+        val id = if (returnedId != AppWidgetManager.INVALID_APPWIDGET_ID) returnedId else allocatedId
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            cancelPendingWidget()
+            Toast.makeText(this, "Widget picker did not return an ID", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        if (allocatedId != AppWidgetManager.INVALID_APPWIDGET_ID && allocatedId != id) systemWidgets.delete(allocatedId)
         pendingWidgetId = id
         pendingWidgetProvider = parcelableProvider(data) ?: systemWidgets.info(id)?.provider
         val provider = pendingWidgetProvider
         if (provider == null) {
-            systemWidgets.delete(id)
+            cancelPendingWidget()
             Toast.makeText(this, "Widget provider was not returned", Toast.LENGTH_SHORT).show()
         } else if (bindWidget(id, provider)) {
             configureOrAddWidget()
@@ -98,17 +110,17 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         val provider = pendingWidgetProvider
         if (result.resultCode == Activity.RESULT_OK && id != AppWidgetManager.INVALID_APPWIDGET_ID && provider != null && bindWidget(id, provider)) {
             configureOrAddWidget()
-        } else if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            systemWidgets.delete(id)
-            clearPendingWidget()
+        } else {
+            cancelPendingWidget()
+            Toast.makeText(this, "Widget binding was not allowed", Toast.LENGTH_SHORT).show()
         }
     }
 
     private val widgetConfigure = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) addPendingWidget()
         else {
-            if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) systemWidgets.delete(pendingWidgetId)
-            clearPendingWidget()
+            cancelPendingWidget()
+            Toast.makeText(this, "Widget configuration was cancelled", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -135,7 +147,11 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         setupInsets()
         setupClock()
 
-        discovery = AppDiscoveryManager(this) { updated -> onAppsChanged(updated) }
+        discovery = AppDiscoveryManager(
+            context = this,
+            onChanged = { updated -> onAppsChanged(updated) },
+            onError = { onDiscoveryError() }
+        )
         home = HomeScreenManager(
             activity = this,
             pager = pager,
@@ -164,11 +180,10 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
                 if (currentSettings.swipeUp && !drawerOpen && !editing) openDrawer()
             }
             override fun onSwipeDown() {
+                if (!currentSettings.swipeDown) return
                 if (drawerOpen) closeDrawer()
-                else if (currentSettings.swipeDown) {
-                    if (!LauncherAccessibilityService.notifications(this@MainActivity)) {
-                        Toast.makeText(this@MainActivity, R.string.notifications_unavailable, Toast.LENGTH_LONG).show()
-                    }
+                else if (!LauncherAccessibilityService.notifications(this@MainActivity)) {
+                    Toast.makeText(this@MainActivity, R.string.notifications_unavailable, Toast.LENGTH_LONG).show()
                 }
             }
             override fun onDoubleTap() {
@@ -363,8 +378,9 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
 
     private fun onAppsChanged(updated: List<AppEntry>) {
         val old = apps.associateBy { it.id }
+        val newIds = updated.mapTo(mutableSetOf()) { it.id }
         updated.forEach { entry -> if (old[entry.id] != entry) app.iconEngine.invalidatePackage(entry.packageName) }
-        old.keys.filter { key -> updated.none { it.id == key } }.forEach { key ->
+        old.keys.filter { it !in newIds }.forEach { key ->
             ComponentName.unflattenFromString(key)?.packageName?.let(app.iconEngine::invalidatePackage)
         }
         apps = updated
@@ -374,19 +390,30 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
             home.reconcile()
         }
         drawerFragment?.submit()
+        if (currentSettings.iconPack.isNotEmpty() || loadedPack != null) reloadIconPack()
+    }
+
+    private fun onDiscoveryError() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastDiscoveryErrorAt < 5000L) return
+        lastDiscoveryErrorAt = now
+        Toast.makeText(this, "App list could not refresh; showing the last known apps", Toast.LENGTH_LONG).show()
+    }
+
+    private fun reloadIconPack() {
+        val packId = currentSettings.iconPack
+        val pack = if (packId.isEmpty()) null else try {
+            val info = app.iconPackManager.discover().firstOrNull { it.packageName == packId }
+            info?.let(app.iconPackManager::load)
+        } catch (_: Throwable) { null }
+        loadedPack = packId
+        app.iconEngine.setIconPack(pack)
     }
 
     private fun applySettings() {
         animation.speed = currentSettings.animationSpeed
         val packId = currentSettings.iconPack
-        if (loadedPack != packId) {
-            loadedPack = packId
-            val pack = if (packId.isEmpty()) null else {
-                val info = app.iconPackManager.discover().firstOrNull { it.packageName == packId }
-                info?.let(app.iconPackManager::load)
-            }
-            app.iconEngine.setIconPack(pack)
-        }
+        if (loadedPack != packId) reloadIconPack()
         ThemeManager.applyMain(this, currentSettings)
         val typeface = ThemeManager.typeface(this, currentSettings)
         findViewById<DotMatrixClockView>(R.id.clockView).is24Hour = currentSettings.clock24Hour
@@ -473,18 +500,31 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         val names = arrayOf("Clock", "Calendar", "Weather", "Battery", "Music", "Screen time", "System widget…")
         AlertDialog.Builder(this).setTitle("Add widget").setItems(names) { dialog, which ->
             if (which == names.lastIndex) {
-                pendingWidgetPage = page
-                try {
-                    widgetPick.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK))
-                } catch (_: Throwable) { Toast.makeText(this, "No system widget picker is available", Toast.LENGTH_SHORT).show() }
+                val id = systemWidgets.allocate()
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    Toast.makeText(this, "No widget ID could be allocated", Toast.LENGTH_SHORT).show()
+                } else {
+                    pendingWidgetPage = page
+                    pendingWidgetId = id
+                    pendingWidgetProvider = null
+                    val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    try {
+                        widgetPick.launch(intent)
+                    } catch (_: Throwable) {
+                        cancelPendingWidget()
+                        Toast.makeText(this, "No system widget picker is available", Toast.LENGTH_SHORT).show()
+                    }
+                }
             } else {
                 val type = WidgetType.values()[which]
-                home.addWidget(page, WidgetPlacement(
+                val added = home.addWidget(page, WidgetPlacement(
                     UUID.randomUUID().toString(),
                     type.id,
                     span = if (type == WidgetType.CLOCK || type == WidgetType.CALENDAR) 2 else 1
                 ))
-                if (type == WidgetType.WEATHER) requestWeatherPermission()
+                if (!added) Toast.makeText(this, "Widget could not be saved", Toast.LENGTH_SHORT).show()
+                if (type == WidgetType.WEATHER && added) requestWeatherPermission()
             }
             dialog.dismiss()
         }.show()
@@ -534,7 +574,8 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider)
         try { widgetBind.launch(intent) } catch (_: Throwable) {
-            systemWidgets.delete(id); clearPendingWidget()
+            cancelPendingWidget()
+            Toast.makeText(this, "Widget binding is unavailable", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -542,7 +583,7 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         val id = pendingWidgetId
         val info = systemWidgets.info(id)
         if (info == null) {
-            systemWidgets.delete(id); clearPendingWidget()
+            cancelPendingWidget()
             Toast.makeText(this, "Widget could not be bound", Toast.LENGTH_SHORT).show()
             return
         }
@@ -551,20 +592,37 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
             val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
                 .setComponent(info.configure)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            try { widgetConfigure.launch(intent) } catch (_: Throwable) { addPendingWidget() }
+            try { widgetConfigure.launch(intent) } catch (_: Throwable) {
+                cancelPendingWidget()
+                Toast.makeText(this, "Widget configuration is unavailable", Toast.LENGTH_SHORT).show()
+            }
         } else addPendingWidget()
     }
 
     private fun addPendingWidget() {
         val id = pendingWidgetId
         val provider = pendingWidgetProvider
-        if (id == AppWidgetManager.INVALID_APPWIDGET_ID || provider == null) return
-        home.addWidget(pendingWidgetPage, WidgetPlacement(
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID || provider == null) {
+            cancelPendingWidget()
+            Toast.makeText(this, "Widget provider is unavailable", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val added = home.addWidget(pendingWidgetPage, WidgetPlacement(
             id = UUID.randomUUID().toString(),
             type = WidgetType.SYSTEM.id,
             appWidgetId = id,
             provider = provider.flattenToString()
         ))
+        if (!added) {
+            systemWidgets.delete(id)
+            Toast.makeText(this, "Widget could not be saved", Toast.LENGTH_SHORT).show()
+        }
+        clearPendingWidget()
+    }
+
+    private fun cancelPendingWidget() {
+        val id = pendingWidgetId
+        if (id != AppWidgetManager.INVALID_APPWIDGET_ID) systemWidgets.delete(id)
         clearPendingWidget()
     }
 

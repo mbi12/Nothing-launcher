@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
+import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Log
 import com.nothing.launcher.model.AppEntry
 import java.text.Collator
@@ -16,13 +18,13 @@ import java.util.Locale
 /** Discovers real LAUNCHER activities and refreshes on package add/remove/replace. */
 class AppDiscoveryManager(
     private val context: Context,
-    private val onChanged: (List<AppEntry>) -> Unit
+    private val onChanged: (List<AppEntry>) -> Unit,
+    private val onError: (Throwable) -> Unit = {}
 ) {
     private val pm = context.packageManager
     @Volatile var apps: List<AppEntry> = emptyList()
         private set
     private var registered = false
-    @Volatile private var hasSuccessfulRefresh = false
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -61,14 +63,18 @@ class AppDiscoveryManager(
         registered = false
     }
 
+    /** Returns false without publishing a partial/empty list when PackageManager fails. */
     @Synchronized
-    fun refresh() {
-        try {
+    fun refresh(): Boolean {
+        return try {
             refreshInternal()
+            true
         } catch (t: Throwable) {
-            // Keep the last good list on an OEM/package-visibility failure.
+            // Keep the last good list on an OEM/package-visibility failure. In particular,
+            // do not call HomeScreenManager.reconcile() with this failed snapshot.
             Log.w(TAG, "Package discovery failed; retaining last good list", t)
-            if (hasSuccessfulRefresh) try { onChanged(apps) } catch (_: Throwable) {}
+            try { onError(t) } catch (callbackError: Throwable) { Log.w(TAG, "Discovery error callback failed", callbackError) }
+            false
         }
     }
 
@@ -76,18 +82,7 @@ class AppDiscoveryManager(
     private fun refreshInternal() {
         val found = linkedMapOf<String, AppEntry>()
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val flags = if (Build.VERSION.SDK_INT >= 33) {
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong())
-        } else {
-            @Suppress("DEPRECATION")
-            null
-        }
-        val resolved = if (flags != null) {
-            pm.queryIntentActivities(intent, flags)
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        }
+        val resolved = query(intent, PackageManager.MATCH_ALL)
         resolved.forEach { info ->
             val activity = info.activityInfo ?: return@forEach
             if (activity.packageName == context.packageName) return@forEach
@@ -100,21 +95,22 @@ class AppDiscoveryManager(
                 val count = filter.countCategories()
                 for (i in 0 until count) filter.getCategory(i)?.let(categories::add)
             }
-            val updatedAt = try {
-                @Suppress("DEPRECATION")
-                pm.getPackageInfo(activity.packageName, 0).lastUpdateTime
-            } catch (_: Throwable) { 0L }
-            val entry = AppEntry(activity.packageName, activity.name, label, categories, updatedAt)
+            val entry = AppEntry(
+                packageName = activity.packageName,
+                className = activity.name,
+                label = label,
+                categories = categories,
+                updatedAt = packageUpdatedAt(activity.packageName)
+            )
             found[entry.id] = entry
         }
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         apps = found.values.sortedWith(compareBy(collator) { it.label })
-        hasSuccessfulRefresh = true
         onChanged(apps)
     }
 
     fun find(component: String): AppEntry? {
-        val parsed = ComponentName.unflattenFromString(component) ?: return null
+        val parsed = try { ComponentName.unflattenFromString(component) } catch (_: Throwable) { null } ?: return null
         apps.firstOrNull { it.packageName == parsed.packageName && it.className == parsed.className }?.let { return it }
         // Dock defaults may intentionally point to a real non-LAUNCHER system activity.
         return try {
@@ -124,29 +120,83 @@ class AppDiscoveryManager(
                 @Suppress("DEPRECATION")
                 pm.getActivityInfo(parsed, 0)
             }
-            val label = try { info.loadLabel(pm).toString() } catch (_: Throwable) { parsed.className }
-            AppEntry(parsed.packageName, parsed.className, label)
+            val label = try { info.loadLabel(pm)?.toString()?.ifBlank { parsed.packageName } ?: parsed.packageName }
+            catch (_: Throwable) { parsed.packageName }
+            val launch = intentForComponent(parsed)
+            AppEntry(
+                packageName = parsed.packageName,
+                className = parsed.className,
+                label = label,
+                updatedAt = packageUpdatedAt(parsed.packageName),
+                launchAction = launch?.action ?: Intent.ACTION_MAIN,
+                launchData = launch?.dataString
+            )
         } catch (_: Throwable) { null }
     }
 
     fun isInstalled(component: String): Boolean = find(component) != null
 
+    /** Resolve the preferred/default activity, not an arbitrary first query result. */
     fun resolveIntent(intent: Intent): AppEntry? {
         return try {
-            val flags = if (Build.VERSION.SDK_INT >= 33) {
-                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
-            } else null
-            val info = if (flags != null) {
-                pm.queryIntentActivities(intent, flags).firstOrNull()
+            val info = if (Build.VERSION.SDK_INT >= 33) {
+                pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             } else {
                 @Suppress("DEPRECATION")
-                pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull()
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
             } ?: return null
             val activity = info.activityInfo ?: return null
             val label = try { info.loadLabel(pm)?.toString() ?: activity.packageName } catch (_: Throwable) { activity.packageName }
-            AppEntry(activity.packageName, activity.name, label)
+            AppEntry(
+                packageName = activity.packageName,
+                className = activity.name,
+                label = label,
+                updatedAt = packageUpdatedAt(activity.packageName),
+                launchAction = intent.action ?: Intent.ACTION_MAIN,
+                launchData = intent.dataString
+            )
         } catch (_: Throwable) { null }
     }
 
-    companion object { private const val TAG = "AppDiscovery" }
+    private fun intentForComponent(component: ComponentName): Intent? {
+        for (intent in defaultDockIntents()) {
+            try {
+                val match = query(intent, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull { info ->
+                    val activity = info.activityInfo
+                    activity != null && activity.packageName == component.packageName && activity.name == component.className
+                }
+                if (match != null) return intent
+            } catch (_: Throwable) {
+                // Try the next well-known intent; explicit MAIN remains a safe fallback.
+            }
+        }
+        return null
+    }
+
+    private fun query(intent: Intent, flags: Int): List<android.content.pm.ResolveInfo> {
+        return if (Build.VERSION.SDK_INT >= 33) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, flags)
+        }
+    }
+
+    private fun packageUpdatedAt(packageName: String): Long = try {
+        @Suppress("DEPRECATION")
+        pm.getPackageInfo(packageName, 0).lastUpdateTime
+    } catch (_: Throwable) { 0L }
+
+    companion object {
+        private const val TAG = "AppDiscovery"
+
+        /** Intents used only to choose real user/system activities for the initial dock. */
+        fun defaultDockIntents(): List<Intent> = listOf(
+            Intent(Intent.ACTION_DIAL),
+            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+    }
 }

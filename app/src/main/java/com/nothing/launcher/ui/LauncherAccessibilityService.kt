@@ -22,23 +22,26 @@ class LauncherAccessibilityService : AccessibilityService() {
         @Volatile private var instance: LauncherAccessibilityService? = null
 
         fun isEnabled(context: Context): Boolean {
-            val enabled = try {
-                Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            } catch (_: Throwable) { null }
-            return enabled?.split(':')?.any {
-                ComponentName.unflattenFromString(it) == ComponentName(context, LauncherAccessibilityService::class.java)
-            } == true || instance != null
+            return try {
+                val enabled = Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                )
+                enabled?.split(':')?.any {
+                    ComponentName.unflattenFromString(it) == ComponentName(context, LauncherAccessibilityService::class.java)
+                } == true || instance != null
+            } catch (_: Throwable) { instance != null }
         }
 
         fun notifications(context: Context): Boolean {
             val service = instance ?: return false
-            return service.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            return try { service.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) } catch (_: Throwable) { false }
         }
 
         fun lock(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < 28) return false
             val service = instance ?: return false
-            return service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            return try { service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) } catch (_: Throwable) { false }
         }
     }
 }

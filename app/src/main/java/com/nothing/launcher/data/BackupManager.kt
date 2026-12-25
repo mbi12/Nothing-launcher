@@ -2,7 +2,16 @@ package com.nothing.launcher.data
 
 import android.content.Context
 import android.net.Uri
+import android.util.AtomicFile
+import android.util.Log
 import com.nothing.launcher.model.LayoutJson
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
+import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -12,35 +21,131 @@ import org.json.JSONObject
 /** SAF-based, schema-validated backup containing both settings and home layout. */
 object BackupManager {
     private const val SCHEMA = 1
+    private const val MAX_BACKUP_BYTES = 2_000_000
+    private const val TAG = "BackupManager"
 
-    suspend fun export(context: Context, uri: Uri, settingsStore: SettingsStore, layoutStore: LayoutStore): Boolean {
-        val settings = settingsStore.settings.first()
-        val root = JSONObject()
-            .put("schema", SCHEMA)
-            .put("settings", settingsToJson(settings))
-            .put("layout", LayoutJson.toJson(layoutStore.value))
-        return withContext(Dispatchers.IO) {
+    suspend fun export(context: Context, uri: Uri, settingsStore: SettingsStore, layoutStore: LayoutStore): Boolean =
+        withContext(Dispatchers.IO) {
             try {
-                val stream = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext false
-                stream.bufferedWriter().use { it.write(root.toString()) }
+                val settings = settingsStore.settings.first()
+                val root = JSONObject()
+                    .put("schema", SCHEMA)
+                    .put("settings", settingsToJson(settings))
+                    .put("layout", LayoutJson.toJson(layoutStore.snapshot()))
+                val bytes = root.toString().toByteArray(StandardCharsets.UTF_8)
+                require(bytes.size in 1..MAX_BACKUP_BYTES) { "Backup is too large" }
+                // Validate the exact bytes before opening/truncating the destination.
+                val check = JSONObject(String(bytes, StandardCharsets.UTF_8))
+                settingsFromJson(check.getJSONObject("settings"))
+                LayoutJson.fromJson(check.getJSONObject("layout"))
+                writeDestination(context, uri, bytes)
+            } catch (error: Throwable) {
+                Log.w(TAG, "Backup export failed", error)
+                false
+            }
+        }
+
+    suspend fun restore(context: Context, uri: Uri, settingsStore: SettingsStore, layoutStore: LayoutStore): Boolean {
+        val bytes = withContext(Dispatchers.IO) {
+            try { readBytes(context, uri) } catch (error: Throwable) {
+                Log.w(TAG, "Backup could not be read", error)
+                null
+            }
+        } ?: return false
+        return try {
+            require(bytes.size in 1..MAX_BACKUP_BYTES) { "Backup is empty or too large" }
+            val root = JSONObject(String(bytes, StandardCharsets.UTF_8))
+            require(root.getInt("schema") == SCHEMA) { "Unsupported backup schema" }
+            // Parse everything before changing either persistent store.
+            val restoredSettings = settingsFromJson(root.getJSONObject("settings"))
+            val restoredLayout = LayoutJson.fromJson(root.getJSONObject("layout"))
+            val previousSettings = settingsStore.settings.first()
+            val previousLayout = layoutStore.snapshot()
+            if (!layoutStore.replace(restoredLayout)) return false
+            if (settingsStore.update { restoredSettings }) {
                 true
-            } catch (_: Throwable) { false }
+            } else {
+                if (!layoutStore.replace(previousLayout)) {
+                    Log.e(TAG, "Layout rollback after failed settings restore also failed")
+                }
+                false
+            }
+        } catch (error: Throwable) {
+            Log.w(TAG, "Backup restore rejected", error)
+            false
         }
     }
 
-    suspend fun restore(context: Context, uri: Uri, settingsStore: SettingsStore, layoutStore: LayoutStore): Boolean {
-        val text = withContext(Dispatchers.IO) {
-            try { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } } catch (_: Throwable) { null }
-        } ?: return false
-        return try {
-            val root = JSONObject(text)
-            require(root.getInt("schema") == SCHEMA)
-            val restoredSettings = settingsFromJson(root.getJSONObject("settings"))
-            val restoredLayout = LayoutJson.fromJson(root.getJSONObject("layout"))
-            settingsStore.update { restoredSettings }
-            layoutStore.replace(restoredLayout)
-            true
-        } catch (_: Throwable) { false }
+    /** File URIs get a real atomic replace. SAF providers only offer a verified, rollback-best-effort write. */
+    private fun writeDestination(context: Context, uri: Uri, bytes: ByteArray): Boolean {
+        if (uri.scheme == "file") {
+            val path = uri.path ?: return false
+            val atomic = AtomicFile(File(path))
+            var stream: FileOutputStream? = null
+            return try {
+                stream = atomic.startWrite()
+                stream.write(bytes)
+                stream.fd.sync()
+                atomic.finishWrite(stream)
+                true
+            } catch (error: Throwable) {
+                if (stream != null) try { atomic.failWrite(stream) } catch (_: Throwable) {}
+                Log.w(TAG, "Atomic backup write failed", error)
+                false
+            }
+        }
+
+        val previous = try { readBytes(context, uri) } catch (_: Throwable) { null }
+        val temporary = File.createTempFile("nothing-backup-", ".json", context.cacheDir)
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            writeContent(context, uri, temporary.readBytes())
+            val written = readBytes(context, uri)
+            if (written == null || !written.contentEquals(bytes)) {
+                throw IllegalStateException("Backup verification failed")
+            }
+            return true
+        } catch (error: Throwable) {
+            Log.w(TAG, "Backup content write failed", error)
+            if (previous != null) {
+                try { writeContent(context, uri, previous) } catch (rollback: Throwable) {
+                    Log.e(TAG, "Could not roll back destination backup", rollback)
+                }
+            }
+            return false
+        } finally {
+            if (!temporary.delete()) Log.w(TAG, "Could not delete temporary backup")
+        }
+    }
+
+    private fun writeContent(context: Context, uri: Uri, bytes: ByteArray) {
+        val stream = context.contentResolver.openOutputStream(uri, "wt")
+            ?: throw IllegalStateException("Destination is not writable")
+        stream.use { output ->
+            output.write(bytes)
+            output.flush()
+            if (output is FileOutputStream) output.fd.sync()
+        }
+    }
+
+    private fun readBytes(context: Context, uri: Uri): ByteArray? {
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        return input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > MAX_BACKUP_BYTES) throw IllegalStateException("Backup exceeds size limit")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
     }
 
     private fun settingsToJson(s: LauncherSettings) = JSONObject()
@@ -72,35 +177,54 @@ object BackupManager {
     private fun settingsFromJson(j: JSONObject): LauncherSettings {
         val hidden = mutableSetOf<String>()
         val hiddenJson = j.getJSONArray("hiddenPackages")
-        for (i in 0 until hiddenJson.length()) hidden.add(hiddenJson.getString(i))
+        for (i in 0 until hiddenJson.length()) {
+            val packageName = hiddenJson.getString(i)
+            require(packageName.isNotBlank() && hidden.add(packageName)) { "Invalid hidden package list" }
+        }
         val wallpaper = j.getString("wallpaper")
-        require(wallpaper in setOf("plain", "dots", "grid", "system", "custom"))
-        require(j.getString("font") in setOf("doto", "system"))
+        require(wallpaper in setOf("plain", "dots", "grid", "system", "custom")) { "Invalid wallpaper" }
+        val font = j.getString("font")
+        require(font in setOf("doto", "system")) { "Invalid font" }
+        val dateFormat = j.getString("dateFormat")
+        require(dateFormat.isNotBlank() && dateFormat.length <= 64) { "Invalid date format" }
+        try { SimpleDateFormat(dateFormat, Locale.US) } catch (error: Throwable) {
+            throw IllegalArgumentException("Invalid date format", error)
+        }
+        val wallpaperUri = if (j.isNull("wallpaperUri")) null else j.getString("wallpaperUri")
+        require(wallpaper != "custom" || !wallpaperUri.isNullOrBlank()) { "Custom wallpaper needs a URI" }
+        val doubleTapComponent = if (j.isNull("doubleTapComponent")) null else j.getString("doubleTapComponent")
+        require(doubleTapComponent == null || LayoutJson.isValidComponent(doubleTapComponent)) { "Invalid gesture component" }
         return LauncherSettings(
-            iconSizeDp = j.getInt("iconSizeDp").coerceIn(40, 80),
-            homeColumns = j.getInt("homeColumns").coerceIn(3, 6),
-            homeRows = j.getInt("homeRows").coerceIn(3, 6),
-            drawerColumns = j.getInt("drawerColumns").coerceIn(3, 6),
-            dockCount = j.getInt("dockCount").coerceIn(4, 5),
+            iconSizeDp = boundedInt(j, "iconSizeDp", 40, 80),
+            homeColumns = boundedInt(j, "homeColumns", 3, 6),
+            homeRows = boundedInt(j, "homeRows", 3, 6),
+            drawerColumns = boundedInt(j, "drawerColumns", 3, 6),
+            dockCount = boundedInt(j, "dockCount", 4, 5),
             dockLabels = j.getBoolean("dockLabels"),
             clock24Hour = j.getBoolean("clock24Hour"),
-            dateFormat = j.getString("dateFormat"),
-            font = j.getString("font"),
+            dateFormat = dateFormat,
+            font = font,
             darkTheme = j.getBoolean("darkTheme"),
             wallpaper = wallpaper,
-            wallpaperUri = if (j.isNull("wallpaperUri")) null else j.getString("wallpaperUri"),
+            wallpaperUri = wallpaperUri,
             drawerSort = j.getBoolean("drawerSort"),
-            animationSpeed = j.getInt("animationSpeed").coerceIn(0, 2),
+            animationSpeed = boundedInt(j, "animationSpeed", 0, 2),
             swipeUp = j.getBoolean("swipeUp"),
             swipeDown = j.getBoolean("swipeDown"),
             doubleTapLock = j.getBoolean("doubleTapLock"),
             doubleTapApp = j.getBoolean("doubleTapApp"),
-            doubleTapComponent = if (j.isNull("doubleTapComponent")) null else j.getString("doubleTapComponent"),
+            doubleTapComponent = doubleTapComponent,
             pinchEdit = j.getBoolean("pinchEdit"),
             hiddenPackages = hidden,
             iconPack = j.getString("iconPack"),
             showWeather = j.getBoolean("showWeather"),
             onboardingComplete = j.getBoolean("onboardingComplete")
         )
+    }
+
+    private fun boundedInt(json: JSONObject, key: String, min: Int, max: Int): Int {
+        val value = json.getInt(key)
+        require(value in min..max) { "Invalid $key" }
+        return value
     }
 }

@@ -21,7 +21,11 @@ object MusicSessionStore {
             val listener = ComponentName(context, LauncherNotificationListener::class.java)
             manager.getActiveSessions(listener).firstOrNull()
         } catch (_: Throwable) { null }
-        main.post { listeners.forEach { it() } }
+        main.post {
+            listeners.forEach { listener ->
+                try { listener() } catch (_: Throwable) {}
+            }
+        }
     }
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }

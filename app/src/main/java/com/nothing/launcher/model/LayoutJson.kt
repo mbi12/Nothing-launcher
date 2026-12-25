@@ -7,6 +7,8 @@ import org.json.JSONObject
 /** Versioned, strict JSON persistence. Invalid data is rejected rather than partially applied. */
 object LayoutJson {
     const val CURRENT_VERSION = 1
+    const val MAX_PAGES = 12
+    const val MAX_SLOTS = 36
 
     fun toJson(layout: LauncherLayout): JSONObject {
         val root = JSONObject()
@@ -39,35 +41,48 @@ object LayoutJson {
     }
 
     fun fromJson(root: JSONObject): LauncherLayout {
-        val schema = root.getInt("schema")
-        require(schema in 1..CURRENT_VERSION) { "Unsupported layout schema: $schema" }
-        val pages = mutableListOf<HomePage>()
+        require(root.getInt("schema") == CURRENT_VERSION) { "Unsupported layout schema" }
+        val initialized = root.getBoolean("initialized")
         val pagesJson = root.getJSONArray("pages")
-        require(pagesJson.length() in 1..12) { "Invalid page count" }
+        require(pagesJson.length() in 1..MAX_PAGES) { "Invalid page count" }
+        val pages = mutableListOf<HomePage>()
+        val widgetIds = mutableSetOf<String>()
+        val widgetIdsOnHost = mutableSetOf<Int>()
         for (i in 0 until pagesJson.length()) {
             val pageJson = pagesJson.getJSONObject(i)
             val shortcuts = mutableListOf<Shortcut>()
-            val shortcutJson = pageJson.optJSONArray("shortcuts") ?: JSONArray()
+            val shortcutJson = pageJson.getJSONArray("shortcuts")
+            val slots = mutableSetOf<Int>()
             for (j in 0 until shortcutJson.length()) {
                 val item = shortcutJson.getJSONObject(j)
                 val component = item.getString("component")
                 val slot = item.getInt("slot")
-                require(component.isNotBlank() && slot >= 0 && slot < 36) { "Invalid shortcut" }
+                require(isValidComponent(component)) { "Invalid shortcut component" }
+                require(slot in 0 until MAX_SLOTS) { "Invalid shortcut slot" }
+                require(slots.add(slot)) { "Duplicate shortcut slot" }
                 shortcuts.add(Shortcut(component, slot))
             }
             val widgets = mutableListOf<WidgetPlacement>()
-            val widgetJson = pageJson.optJSONArray("widgets") ?: JSONArray()
+            val widgetJson = pageJson.getJSONArray("widgets")
             for (j in 0 until widgetJson.length()) {
                 val item = widgetJson.getJSONObject(j)
+                val id = item.getString("id")
                 val type = item.getString("type")
-                require(WidgetType.from(type) != null) { "Invalid widget type" }
-                widgets.add(WidgetPlacement(
-                    id = item.getString("id"),
-                    type = type,
-                    span = item.optInt("span", 1).coerceIn(1, 2),
-                    appWidgetId = if (item.isNull("appWidgetId")) null else item.getInt("appWidgetId"),
-                    provider = if (item.isNull("provider")) null else item.getString("provider")
-                ))
+                val widgetType = WidgetType.from(type)
+                val span = item.getInt("span")
+                require(id.isNotBlank() && widgetIds.add(id)) { "Invalid or duplicate widget ID" }
+                require(widgetType != null) { "Invalid widget type" }
+                require(span == 1 || span == 2) { "Invalid widget span" }
+                val appWidgetId = if (item.isNull("appWidgetId")) null else item.getInt("appWidgetId")
+                val provider = if (item.isNull("provider")) null else item.getString("provider")
+                if (widgetType == WidgetType.SYSTEM) {
+                    require(appWidgetId != null && appWidgetId > 0) { "Invalid system widget ID" }
+                    require(provider != null && isValidComponent(provider)) { "Invalid system widget provider" }
+                    require(widgetIdsOnHost.add(appWidgetId)) { "Duplicate system widget ID" }
+                } else {
+                    require(appWidgetId == null && provider == null) { "Custom widget has system fields" }
+                }
+                widgets.add(WidgetPlacement(id, type, span, appWidgetId, provider))
             }
             pages.add(HomePage(shortcuts, widgets))
         }
@@ -75,16 +90,28 @@ object LayoutJson {
         val dockJson = root.getJSONArray("dock")
         require(dockJson.length() in 4..5) { "Invalid dock size" }
         for (i in 0 until dockJson.length()) {
-            dock.add(if (dockJson.isNull(i)) null else dockJson.getString(i))
+            val component = if (dockJson.isNull(i)) null else dockJson.getString(i)
+            require(component == null || isValidComponent(component)) { "Invalid dock component" }
+            dock.add(component)
         }
         return LauncherLayout(
             version = CURRENT_VERSION,
-            initialized = root.optBoolean("initialized", false),
+            initialized = initialized,
             pages = pages,
             dock = dock
         )
     }
 
+    /** ComponentName's flattened form is package/class; reject ambiguous or blank values. */
+    fun isValidComponent(component: String): Boolean {
+        if (component.isBlank() || component.any { it.isWhitespace() }) return false
+        val slash = component.indexOf('/')
+        return slash > 0 && slash < component.lastIndex && component.indexOf('/', slash + 1) == -1
+    }
+
     @Throws(JSONException::class)
-    fun parse(text: String): LauncherLayout = fromJson(JSONObject(text))
+    fun parse(text: String): LauncherLayout {
+        require(text.isNotBlank()) { "Blank layout" }
+        return fromJson(JSONObject(text))
+    }
 }

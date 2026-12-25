@@ -74,7 +74,7 @@ class SettingsActivity : AppCompatActivity() {
         section = intent.getStringExtra(EXTRA_SECTION)
         root = FrameLayout(this)
         setContentView(root)
-        discovery = com.nothing.launcher.data.AppDiscoveryManager(this) { }
+        discovery = com.nothing.launcher.data.AppDiscoveryManager(context = this, onChanged = { })
         discovery?.refresh()
         lifecycleScope.launch {
             app.settingsStore.settings.collect { value ->

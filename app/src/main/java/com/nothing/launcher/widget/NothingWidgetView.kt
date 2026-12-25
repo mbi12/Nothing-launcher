@@ -209,8 +209,10 @@ class NothingWidgetView(
         musicButton?.setOnClickListener {
             val controller = MusicSessionStore.controller
             if (controller == null) actions.notificationAccess()
-            else if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
-            else controller.transportControls.play()
+            else try {
+                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
+                else controller.transportControls.play()
+            } catch (_: Throwable) { handleMediaFailure() }
         }
         addView(musicTitle)
         addView(musicArtist)
@@ -222,14 +224,16 @@ class NothingWidgetView(
         controls.addView(button("PREV").apply {
             setOnClickListener {
                 val controller = MusicSessionStore.controller
-                if (controller == null) actions.notificationAccess() else controller.transportControls.skipToPrevious()
+                if (controller == null) actions.notificationAccess()
+                else try { controller.transportControls.skipToPrevious() } catch (_: Throwable) { handleMediaFailure() }
             }
         })
         controls.addView(musicButton)
         controls.addView(button("NEXT").apply {
             setOnClickListener {
                 val controller = MusicSessionStore.controller
-                if (controller == null) actions.notificationAccess() else controller.transportControls.skipToNext()
+                if (controller == null) actions.notificationAccess()
+                else try { controller.transportControls.skipToNext() } catch (_: Throwable) { handleMediaFailure() }
             }
         })
         addView(controls)
@@ -284,12 +288,24 @@ class NothingWidgetView(
 
     override fun onDetachedFromWindow() {
         weatherJob?.cancel()
+        weatherJob = null
         if (batteryRegistered) try { context.unregisterReceiver(batteryReceiver) } catch (_: Throwable) {}
+        batteryRegistered = false
         if (dayRegistered) try { context.unregisterReceiver(dayReceiver) } catch (_: Throwable) {}
+        dayRegistered = false
         musicListener?.let(MusicSessionStore::removeListener)
-        mediaCallback?.let { callback -> observedController?.unregisterCallback(callback) }
+        mediaCallback?.let { callback ->
+            try { observedController?.unregisterCallback(callback) } catch (_: Throwable) {}
+        }
+        mediaCallback = null
         observedController = null
+        musicListener = null
         super.onDetachedFromWindow()
+    }
+
+    private fun handleMediaFailure() {
+        MusicSessionStore.refresh(context)
+        updateMusic()
     }
 
     private fun updateBattery(percent: Float) {
@@ -299,7 +315,9 @@ class NothingWidgetView(
 
     private fun updateMusic() {
         val controller = MusicSessionStore.controller
-        mediaCallback?.let { old -> observedController?.unregisterCallback(old) }
+        mediaCallback?.let { old ->
+            try { observedController?.unregisterCallback(old) } catch (_: Throwable) {}
+        }
         mediaCallback = null
         observedController = null
         if (controller == null) {
@@ -312,30 +330,49 @@ class NothingWidgetView(
             override fun onMetadataChanged(metadata: MediaMetadata?) { bindMetadata(controller) }
             override fun onPlaybackStateChanged(state: PlaybackState?) { bindPlayback(controller) }
         }
-        mediaCallback = callback
-        observedController = controller
-        controller.registerCallback(callback)
-        bindMetadata(controller)
-        bindPlayback(controller)
+        try {
+            mediaCallback = callback
+            observedController = controller
+            controller.registerCallback(callback)
+            bindMetadata(controller)
+            bindPlayback(controller)
+        } catch (_: Throwable) {
+            mediaCallback = null
+            observedController = null
+            musicTitle?.text = "MEDIA SESSION UNAVAILABLE"
+            musicArtist?.text = "Notification access may have been revoked"
+            musicButton?.text = "ENABLE"
+        }
     }
 
     private fun bindMetadata(controller: MediaController) {
-        val metadata = controller.metadata
-        musicTitle?.text = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "UNKNOWN TRACK"
-        musicArtist?.text = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "MEDIA CONTROLS"
+        try {
+            val metadata = controller.metadata
+            musicTitle?.text = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "UNKNOWN TRACK"
+            musicArtist?.text = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "MEDIA CONTROLS"
+        } catch (_: Throwable) {
+            musicTitle?.text = "MEDIA SESSION UNAVAILABLE"
+        }
     }
 
     private fun bindPlayback(controller: MediaController) {
-        musicButton?.text = if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) "PAUSE" else "PLAY"
+        try {
+            musicButton?.text = if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) "PAUSE" else "PLAY"
+        } catch (_: Throwable) {
+            musicButton?.text = "ENABLE"
+        }
     }
 
-    private fun updateScreenTime() {
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        val granted = try {
+    private fun hasUsageAccess(): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        return try {
             @Suppress("DEPRECATION")
             appOps.checkOpNoThrow(USAGE_OPS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
         } catch (_: Throwable) { false }
-        if (!granted) {
+    }
+
+    private fun updateScreenTime() {
+        if (!hasUsageAccess()) {
             screenText?.text = "ACCESS NEEDED"
             return
         }
@@ -343,8 +380,10 @@ class NothingWidgetView(
         val start = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        val stats = try { manager?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, System.currentTimeMillis()) } catch (_: Throwable) { null }
-        val total = stats?.sumOf { it.totalTimeInForeground } ?: 0L
+        val total = try {
+            val stats = manager?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, System.currentTimeMillis())
+            stats?.sumOf { it.totalTimeInForeground } ?: 0L
+        } catch (_: Throwable) { 0L }
         screenText?.text = formatDuration(total)
     }
 
@@ -362,12 +401,7 @@ class NothingWidgetView(
                 if (weather.state.value.permissionNeeded) actions.weatherPermission() else weather.refresh()
             }
             WidgetType.SCREEN_TIME -> setOnClickListener {
-                val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                val granted = try {
-                    @Suppress("DEPRECATION")
-                    appOps.checkOpNoThrow(USAGE_OPS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
-                } catch (_: Throwable) { false }
-                if (granted) updateScreenTime() else actions.usageAccess()
+                if (hasUsageAccess()) updateScreenTime() else actions.usageAccess()
             }
             WidgetType.MUSIC -> setOnClickListener {
                 if (MusicSessionStore.controller == null) actions.notificationAccess()

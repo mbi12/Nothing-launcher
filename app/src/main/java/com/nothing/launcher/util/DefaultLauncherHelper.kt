@@ -11,13 +11,16 @@ import android.provider.Settings
 
 object DefaultLauncherHelper {
     fun isDefault(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val manager = context.getSystemService(RoleManager::class.java)
-            if (manager?.isRoleAvailable(RoleManager.ROLE_HOME) == true && manager.isRoleHeld(RoleManager.ROLE_HOME)) {
-                return true
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val manager = context.getSystemService(RoleManager::class.java)
+                if (manager?.isRoleAvailable(RoleManager.ROLE_HOME) == true && manager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                    return true
+                }
+                // EMUI can report the role inconsistently; fall through to HOME resolution.
             }
-            // EMUI can report the role inconsistently; fall through to HOME resolution.
-
+        } catch (_: Throwable) {
+            // RoleManager is optional/OEM-dependent; HOME resolution below is authoritative.
         }
         return try {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addCategory(Intent.CATEGORY_DEFAULT)
