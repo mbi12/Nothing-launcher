@@ -7,6 +7,8 @@ import android.service.notification.StatusBarNotification
 /** Optional system binding used only to authorize MediaSession access for the music widget. */
 class LauncherNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() { MusicSessionStore.refresh(this) }
+    override fun onListenerDisconnected() { MusicSessionStore.clear() }
+    override fun onDestroy() { MusicSessionStore.clear(); super.onDestroy() }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (isMedia(sbn)) MusicSessionStore.refresh(this)

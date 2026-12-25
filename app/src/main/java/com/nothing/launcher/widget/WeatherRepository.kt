@@ -45,14 +45,16 @@ class WeatherRepository(context: Context) {
         }
         mutableState.value = State(description = "LOADING WEATHER…")
         scope.launch {
+            var connection: HttpURLConnection? = null
             try {
                 val url = URL("https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,weather_code&timezone=auto")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.connectTimeout = 8000
-                connection.readTimeout = 8000
-                connection.requestMethod = "GET"
-                val text = connection.inputStream.bufferedReader().use { it.readText() }
-                connection.disconnect()
+                val active = url.openConnection() as HttpURLConnection
+                connection = active
+                active.connectTimeout = 8000
+                active.readTimeout = 8000
+                active.requestMethod = "GET"
+                if (active.responseCode !in 200..299) throw IllegalStateException("Weather HTTP ${active.responseCode}")
+                val text = active.inputStream.bufferedReader().use { it.readText() }
                 val current = JSONObject(text).getJSONObject("current")
                 val temperature = current.getDouble("temperature_2m").toInt()
                 val description = describe(current.optInt("weather_code", -1))
@@ -63,6 +65,8 @@ class WeatherRepository(context: Context) {
                 val cached = readCache()
                 mutableState.value = if (cached.temperature != null) cached.copy(fromCache = true)
                 else State(description = "WEATHER OFFLINE")
+            } finally {
+                connection?.disconnect()
             }
         }
     }

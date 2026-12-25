@@ -2,9 +2,9 @@
 
 ## Verification limitation for this handoff
 
-- No debug APK is included. The execution environment had no complete Android SDK/Google Maven toolchain, and outbound access to the normal Android build repositories was unavailable.
+- A debug APK is produced by GitHub Actions and uploaded as `Nothing-Launcher-debug`. CI checks its launchable badging and debug signature with AAPT2/`apksigner`. The sandbox's signed artifact downloads fail with `EOF`, so the APK was not downloaded, installed, or run here. CI verification is not release signing or device validation.
 - No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, or EMUI testing is made.
-- Kotlin source and resources were checked with the available compiler/AAPT2 tools, but a normal `./gradlew :app:assembleDebug` still must be run in Android Studio. See `TESTING.md` for the exact checks and their limits.
+- A clean real Gradle/AGP build, JVM test task and report validation, instrumentation-test compilation, and APK verification have passed in CI. Local stub/resource checks are supplementary, not substitutes for that build. See `TESTING.md` for exact checks and their limits.
 
 ## Android platform restrictions
 
@@ -28,7 +28,7 @@
 - Music controls depend on Android exposing an active `MediaSession` and the user granting notification access. Some apps/OEMs do not expose sessions or accept transport controls.
 - Screen Time depends on Usage Access and the data retained by Android's `UsageStatsManager`. It is a device-reported estimate, not a tamper-proof parental-control measure.
 - Calendar is a real current-month date grid. It does not read private calendar events and therefore does not request calendar permission.
-- Backup is a versioned JSON file containing launcher settings/layout, not a backup of other apps or their data. Restoring a component whose app is no longer installed leaves no fake launch action; reconciliation removes unavailable shortcuts.
+- Backup is a versioned JSON file containing launcher settings/layout, not a backup of other apps or their data. Restore parses and validates the complete file before changing either store, and rolls back the layout if the settings commit fails. Layout and `file:` URI writes use `AtomicFile`; generic SAF document providers do not expose atomic rename, so content-URI export stages, syncs, verifies, and makes a best-effort rollback of the previous contents instead. A provider failure or process death during that copy can still leave a partial destination. Restoring a component whose app is no longer installed leaves no fake launch action; only confirmed missing components are reconciled away.
 
 ## Performance and OEM behavior
 

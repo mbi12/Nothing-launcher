@@ -28,6 +28,10 @@ No Google account, Play Services, root, or special Huawei developer account is r
 
 The debug variant has the application ID `com.nothing.launcher.debug`. The release variant uses `com.nothing.launcher`.
 
+### Prebuilt debug artifact from CI
+
+Open the successful **Android build and test** run for this branch in GitHub Actions and download the `Nothing-Launcher-debug` artifact. It contains the APK plus `apk-badging.txt` and `apk-sha256.txt`. CI verifies the debug signature and launchable badging, but this does not replace reviewing the hash, installing it yourself, or testing on your device. The sandbox used for development could not download the signed artifact blob, so no installation claim is made here.
+
 ### Command-line installation
 
 Enable Developer options and USB debugging on the phone, then run:
@@ -73,7 +77,8 @@ Accessibility and notification-listener services are optional and are not needed
 
 ```bash
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:connectedDebugAndroidTest   # with a device/emulator connected
+./gradlew :app:assembleDebugAndroidTest     # compile instrumentation tests without a device
+./gradlew :app:connectedDebugAndroidTest   # execute them with a device/emulator connected
 ```
 
 See `TESTING.md` for the manual EMUI and functional checklist. Do not treat a successful compile as evidence of physical-device testing.

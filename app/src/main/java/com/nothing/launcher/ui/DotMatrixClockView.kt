@@ -63,7 +63,7 @@ class DotMatrixClockView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         if (registered) {
-            try { context.unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
+            try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
             registered = false
         }
         super.onDetachedFromWindow()

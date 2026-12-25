@@ -29,7 +29,7 @@ class AppDiscoveryManager(
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.data?.schemeSpecificPart == context?.packageName) return
-            refresh()
+            refresh(allowEmpty = intent?.action == Intent.ACTION_PACKAGE_REMOVED)
         }
     }
 
@@ -65,9 +65,9 @@ class AppDiscoveryManager(
 
     /** Returns false without publishing a partial/empty list when PackageManager fails. */
     @Synchronized
-    fun refresh(): Boolean {
+    fun refresh(allowEmpty: Boolean = false): Boolean {
         return try {
-            refreshInternal()
+            refreshInternal(allowEmpty)
             true
         } catch (t: Throwable) {
             // Keep the last good list on an OEM/package-visibility failure. In particular,
@@ -79,7 +79,7 @@ class AppDiscoveryManager(
     }
 
     @Synchronized
-    private fun refreshInternal() {
+    private fun refreshInternal(allowEmpty: Boolean) {
         val found = linkedMapOf<String, AppEntry>()
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = query(intent, PackageManager.MATCH_ALL)
@@ -104,6 +104,11 @@ class AppDiscoveryManager(
             )
             found[entry.id] = entry
         }
+        // An unexpected empty result is more likely a visibility/OEM failure than proof
+        // that every app was uninstalled. Explicit PACKAGE_REMOVED may authorize empty.
+        if (!allowEmpty && found.isEmpty() && apps.isNotEmpty()) {
+            throw IllegalStateException("Package query unexpectedly returned no apps")
+        }
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         apps = found.values.sortedWith(compareBy(collator) { it.label })
         onChanged(apps)
@@ -114,13 +119,8 @@ class AppDiscoveryManager(
         apps.firstOrNull { it.packageName == parsed.packageName && it.className == parsed.className }?.let { return it }
         // Dock defaults may intentionally point to a real non-LAUNCHER system activity.
         return try {
-            val info = if (Build.VERSION.SDK_INT >= 33) {
-                pm.getActivityInfo(parsed, PackageManager.ComponentInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getActivityInfo(parsed, 0)
-            }
-            val label = try { info.loadLabel(pm)?.toString()?.ifBlank { parsed.packageName } ?: parsed.packageName }
+            val info = activityInfo(parsed)
+            val label = try { info.loadLabel(pm).toString().ifBlank { parsed.packageName } }
             catch (_: Throwable) { parsed.packageName }
             val launch = intentForComponent(parsed)
             AppEntry(
@@ -135,6 +135,20 @@ class AppDiscoveryManager(
     }
 
     fun isInstalled(component: String): Boolean = find(component) != null
+
+    /** True only for a confirmed missing component; transient errors return false. */
+    fun isDefinitelyUninstalled(component: String): Boolean {
+        val parsed = try { ComponentName.unflattenFromString(component) } catch (_: Throwable) { null } ?: return false
+        if (apps.any { it.packageName == parsed.packageName && it.className == parsed.className }) return false
+        return try {
+            activityInfo(parsed)
+            false
+        } catch (_: PackageManager.NameNotFoundException) {
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     /** Resolve the preferred/default activity, not an arbitrary first query result. */
     fun resolveIntent(intent: Intent): AppEntry? {
@@ -180,6 +194,13 @@ class AppDiscoveryManager(
             @Suppress("DEPRECATION")
             pm.queryIntentActivities(intent, flags)
         }
+    }
+
+    private fun activityInfo(component: ComponentName) = if (Build.VERSION.SDK_INT >= 33) {
+        pm.getActivityInfo(component, PackageManager.ComponentInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getActivityInfo(component, 0)
     }
 
     private fun packageUpdatedAt(packageName: String): Long = try {

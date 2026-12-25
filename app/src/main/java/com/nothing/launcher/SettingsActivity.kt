@@ -98,7 +98,11 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun update(transform: (LauncherSettings) -> LauncherSettings) {
-        lifecycleScope.launch { app.settingsStore.update(transform) }
+        lifecycleScope.launch {
+            if (!app.settingsStore.update(transform)) {
+                Toast.makeText(this@SettingsActivity, "Setting could not be saved", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun render() {
@@ -282,8 +286,9 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage("Settings are kept. Pages, shortcuts, dock and widgets will be reset.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Reset") { _, _ ->
-                    app.layoutStore.replace(com.nothing.launcher.model.LauncherLayout())
-                    startActivity(Intent(this, MainActivity::class.java))
+                    val saved = app.layoutStore.replace(com.nothing.launcher.model.LauncherLayout())
+                    if (saved) startActivity(Intent(this, MainActivity::class.java))
+                    else Toast.makeText(this, "Layout could not be reset", Toast.LENGTH_SHORT).show()
                 }.show()
         }
         description(content, "Backup uses Android's Storage Access Framework and a versioned JSON schema. Layout writes are atomic. No background service, wake lock, root access, or Google Play Services is used.")

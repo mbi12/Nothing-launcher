@@ -4,18 +4,18 @@
 
 | Check | Result | Meaning / limit |
 |---|---|---|
-| XML well-formedness scan | Passed | All source XML files parsed successfully. |
-| AAPT2 resource compilation | Passed | Layouts, drawables, values, PNG wallpaper tiles, and XML resources compiled. |
-| Standalone AAPT2 resource link | Passed with temporary platform-theme substitutions | AndroidX AARs were unavailable, so `Theme.AppCompat` and its attributes were replaced only in a temporary copy for linking. The delivered Gradle project still uses AppCompat. |
-| Manifest badging inspection | Passed | Confirmed package, minSdk 26, targetSdk 34, and MainActivity `HOME`/`LAUNCHER` declarations. |
-| Kotlin resource-reference audit | Passed | Every production `R.*` reference was found in the actual AAPT2-generated `R.java`; no missing IDs/assets. |
-| Pure Kotlin model/logic compilation | Passed | Models, JSON, settings snapshot, search, grid math, and glyph definitions compiled against Android 34 and Kotlin tooling. |
-| Full Kotlin source compiler check | Passed with temporary AndroidX stubs | All production Kotlin sources compiled with zero errors against Android 34 plus out-of-repo AndroidX API stubs. This is not a substitute for resolving real AndroidX AARs with Gradle. |
-| Local logic tests | 4 passed | Search literals/case handling, hidden packages, glyph mapping/matrix validity, and grid normalization were executed with a temporary lightweight JUnit-compatible runner. |
-| Gradle `assembleDebug` | **Not run** | No complete Android SDK/Google Maven toolchain was available. No APK was produced. |
-| Physical device / EMUI / emulator tests | **Not run** | No device or emulator was available. |
+| XML well-formedness scan | Passed locally | All source XML files parsed successfully after the latest edits. |
+| AAPT2 resource compilation | Passed locally | Layouts, drawables, values, PNG wallpaper tiles, and XML resources compiled during the earlier resource check. |
+| Standalone AAPT2 resource link | Passed earlier with temporary platform-theme substitutions | AndroidX AARs were unavailable locally, so `Theme.AppCompat` and its attributes were replaced only in a temporary copy. The delivered project uses real AndroidX dependencies in CI. |
+| Real clean Gradle build | **Passed in GitHub Actions** | `clean testDebugUnitTest assembleDebug assembleDebugAndroidTest` resolved real AGP/AndroidX dependencies, compiled production and instrumentation sources, ran JVM tests, and assembled the debug APK. |
+| JVM test-report validation | **Passed in GitHub Actions** | CI requires result XML, at least one test, and zero failures/errors; the summary is uploaded with the reports. Signed artifact download was unavailable in the sandbox, so per-test output was not inspected locally. |
+| APK badging and signature | **Passed on the CI runner** | AAPT2 confirmed the debug package and launchable `MainActivity`; `apksigner verify --print-certs` passed. SHA-256 and badging are uploaded with `Nothing-Launcher-debug`. This is not installation or release-signing verification. |
+| Manifest/resource reference checks | Passed earlier locally | The resource-only check confirmed package, minSdk 26, targetSdk 34, HOME/LAUNCHER declarations, and no missing production `R.*` references. CI independently compiles the current resources/manifest. |
+| Full Kotlin source compiler check | Passed locally with temporary stubs | All current production Kotlin sources compiled with zero errors against Android 34 plus out-of-repo AndroidX API stubs. Real AGP compilation in CI is the authoritative dependency check. |
+| Local pure logic tests | 8 passed | Four original search/glyph/grid tests plus four multi-touch/gesture state tests executed with a temporary lightweight JUnit-compatible runner. |
+| Physical device / EMUI / emulator tests | **Not run** | No device or emulator was available. The CI APK was not installed or launched. |
 
-The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one.
+The temporary compiler stubs, downloaded tools, and linked resource-only validation APK are outside the repository and are not deliverables. A resource-only validation APK is not an installable launcher and is deliberately not presented as one. GitHub Actions artifact metadata is visible, but this sandbox's signed blob downloads fail with `EOF`; use the Actions artifact in a browser or build locally.
 
 ## Automated tests included in the project
 
@@ -25,9 +25,18 @@ The temporary compiler stubs, downloaded tools, and linked resource-only validat
   - hidden-package filtering
   - common glyph mapping and 7×7 matrix validation
   - grid capacity and slot normalization
-- `app/src/androidTest/java/com/nothing/launcher/LayoutJsonTest.kt`
+- `app/src/test/java/com/nothing/launcher/GestureTrackerTest.kt`
+  - pinch versus swipe/tap after pointer lift
+  - multi-touch cancellation of pending double taps
+  - ordinary swipe/double-tap behavior and interactive-area exclusion
+- `app/src/test/java/com/nothing/launcher/LayoutValidationTest.kt`
   - page/dock/widget JSON round trip
-  - corrupt/unsupported schema rejection
+  - duplicate slot, malformed component, invalid span, and system-widget rejection
+  - component validation and defensive settings bounds
+  - uses a test-only JVM `org.json` dependency; it is not packaged in the APK
+- `app/src/androidTest/java/com/nothing/launcher/LayoutJsonTest.kt`
+  - instrumentation source for page/dock/widget JSON round trip and corrupt/unsupported schema rejection
+  - compiled by CI; not executed without a device/emulator
 
 Run them in Android Studio or with:
 
@@ -92,4 +101,4 @@ Do not mark the project release-ready until every applicable row is tested on An
 
 ## Release rule
 
-A successful source compile is only one row in this matrix. Physical Huawei P40/EMUI behavior, APK installation, battery, and smoothness remain explicitly unverified until the corresponding rows are completed and recorded with device model, EMUI/Android version, date, and results.
+A successful CI build, test task, and APK signature check are only rows in this matrix. Physical Huawei P40/EMUI behavior, APK installation, backup/icon-pack round trips, battery, and smoothness remain explicitly unverified until the corresponding rows are completed and recorded with device model, EMUI/Android version, date, and results.

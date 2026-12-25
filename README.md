@@ -2,7 +2,7 @@
 
 A native Android launcher inspired by the minimalist, monochrome design language of Nothing OS. It is a real `HOME` launcher: installed applications are discovered through `PackageManager`, shortcuts launch explicit Android components, and the app can be selected as the device's default home app.
 
-> **Status:** all eight planned source phases are represented in this branch. This is an implementation handoff, not a claim of a signed/built APK or physical Huawei P40 testing. See `IMPLEMENTATION_STATUS.md`, `TESTING.md`, and `LIMITATIONS.md` before calling it release-ready.
+> **Status:** all eight planned source phases are represented in this branch. A clean GitHub Actions build has compiled the real project, run JVM tests, assembled a debug APK, and verified its badging and debug signature. The APK is available from the successful Actions run; no physical Huawei P40/EMUI installation or device testing is claimed. See `IMPLEMENTATION_STATUS.md`, `TESTING.md`, and `LIMITATIONS.md` before calling it release-ready.
 
 ## Project facts
 
@@ -56,7 +56,7 @@ Open the repository in a current Android Studio (JDK 17), allow Gradle to downlo
 ./gradlew :app:assembleDebug
 ```
 
-The expected output is `app/build/outputs/apk/debug/app-debug.apk`. See `INSTALL.md` for installation and default-home instructions. The sandbox used for this handoff did not have a complete Android/Google Maven toolchain, so no APK is included here.
+The expected local output is `app/build/outputs/apk/debug/app-debug.apk`. CI additionally runs a clean build, validates the JVM test XML, compiles instrumentation tests, checks APK badging with AAPT2 and its debug signature with `apksigner`, and uploads `Nothing-Launcher-debug`. Use the successful Actions run's artifact or build locally; the sandbox cannot download the signed artifact blob. See `INSTALL.md` for installation and default-home instructions.
 
 ## Tests and documentation
 

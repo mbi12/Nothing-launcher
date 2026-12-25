@@ -16,10 +16,14 @@ class AnimationController(private val context: Context) {
 
     fun enabled(): Boolean {
         if (speed == 0) return false
-        val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val scale = try {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        } catch (_: Throwable) { 1f }
         if (scale == 0f) return false
-        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        return am?.isTouchExplorationEnabled != true
+        return try {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+            am?.isTouchExplorationEnabled != true
+        } catch (_: Throwable) { true }
     }
 
     fun press(view: View) {

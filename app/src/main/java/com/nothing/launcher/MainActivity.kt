@@ -200,7 +200,9 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
                         if (selected != null) launchApp(selected)
                         else AppPicker.show(this@MainActivity, apps, "Double-tap app") {
                             lifecycleScope.launch {
-                                app.settingsStore.update { s -> s.copy(doubleTapApp = true, doubleTapComponent = it.id) }
+                                if (!app.settingsStore.update { s -> s.copy(doubleTapApp = true, doubleTapComponent = it.id) }) {
+                                    Toast.makeText(this@MainActivity, "Gesture app could not be saved", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     }
@@ -385,12 +387,13 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
         }
         apps = updated
         discoveryReady = true
+        // Evict/reload pack bitmaps before adapters bind their next icons.
+        if (currentSettings.iconPack.isNotEmpty() || loadedPack != null) reloadIconPack()
         if (::home.isInitialized) {
             home.submit(apps, currentSettings)
             home.reconcile()
         }
         drawerFragment?.submit()
-        if (currentSettings.iconPack.isNotEmpty() || loadedPack != null) reloadIconPack()
     }
 
     private fun onDiscoveryError() {
@@ -470,8 +473,8 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
     private fun closeDrawer() {
         if (!drawerOpen) return
         drawerOpen = false
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        imm.hideSoftInputFromWindow(drawerContainer.windowToken, 0)
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(drawerContainer.windowToken, 0)
         animation.hideDrawer(drawerContainer)
     }
 
@@ -481,9 +484,13 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
     override fun launchFromDrawer(app: AppEntry) { launchApp(app); closeDrawer() }
     override fun hideFromDrawer(entry: AppEntry) {
         lifecycleScope.launch {
-            this@MainActivity.app.settingsStore.update { s -> s.copy(hiddenPackages = s.hiddenPackages + entry.packageName) }
+            val saved = app.settingsStore.update { s -> s.copy(hiddenPackages = s.hiddenPackages + entry.packageName) }
+            Toast.makeText(
+                this@MainActivity,
+                if (saved) "${entry.label} hidden from drawer" else "Hidden-app setting could not be saved",
+                Toast.LENGTH_SHORT
+            ).show()
         }
-        Toast.makeText(this, "${entry.label} hidden from drawer", Toast.LENGTH_SHORT).show()
     }
 
     private fun launchApp(appEntry: AppEntry) {

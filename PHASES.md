@@ -22,7 +22,7 @@
 | Clock rendering | Custom `View` drawing dot-matrix digits on Canvas | Nothing-style look without shipping a proprietary font |
 | Font | Free/open dot-matrix-style font bundled as resource (NOT the proprietary Nothing font) | Licensing — see Limitations |
 | Background work | **No ordinary background services or polling.** Time updates via system broadcast; only optional user-enabled Accessibility/notification system bindings and short requested icon/weather work exist. | Battery / RAM requirement |
-| Build environment note | This sandbox has no Java/Android SDK, so APK compilation happens in Android Studio on the user's machine. This plan never claims device testing that didn't happen. | Honesty requirement (Section 14) |
+| Build environment note | The sandbox initially lacked a complete Android SDK; the branch now also has a clean GitHub Actions Gradle build and APK verification workflow. Local Android Studio builds remain supported. No device testing is claimed. | Honesty requirement (Section 14) |
 
 ---
 
@@ -316,7 +316,7 @@ Everything functional (drawer, icons, widgets, settings UI) — Phase 0 is scaff
   4. All resources + custom icon assets ✅
   5. Launcher theme & styles ✅
   6. Gradle configuration ✅
-  7. Debug APK — built in Android Studio (not in this sandbox; instructions provided)
+  7. Debug APK — built and signature/badging-checked by GitHub Actions; artifact and local build instructions provided
   8. Installation instructions (`INSTALL.md`)
   9. Instructions for selecting as default home app (`INSTALL.md`)
   10. Limitations list (`LIMITATIONS.md`) — including: swipe-down notifications, double-tap lock, proprietary font, AppWidgetHost quirks, untested-on-real-P40 if applicable

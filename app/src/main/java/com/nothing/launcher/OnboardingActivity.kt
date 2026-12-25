@@ -38,8 +38,8 @@ class OnboardingActivity : AppCompatActivity() {
         super.onResume()
         if (rendered && DefaultLauncherHelper.isDefault(this)) {
             lifecycleScope.launch {
-                app.settingsStore.update { it.copy(onboardingComplete = true) }
-                openLauncher()
+                if (app.settingsStore.update { it.copy(onboardingComplete = true) }) openLauncher()
+                else android.widget.Toast.makeText(this@OnboardingActivity, "Setup could not be saved", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -77,8 +77,8 @@ class OnboardingActivity : AppCompatActivity() {
             setBackgroundColor(Color.TRANSPARENT); this.typeface = typeface
             setOnClickListener {
                 lifecycleScope.launch {
-                    app.settingsStore.update { it.copy(onboardingComplete = true) }
-                    openLauncher()
+                    if (app.settingsStore.update { it.copy(onboardingComplete = true) }) openLauncher()
+                    else android.widget.Toast.makeText(this@OnboardingActivity, "Setup could not be saved", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         })

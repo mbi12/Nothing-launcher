@@ -18,13 +18,16 @@ class IconPackManager(private val context: Context) {
     fun discover(): List<PackInfo> {
         val found = linkedMapOf<String, PackInfo>()
         ACTIONS.forEach { action ->
-            val intent = Intent(action)
-            val result = query(intent)
-            result.forEach { info ->
-                val activity = info.activityInfo ?: return@forEach
-                if (activity.packageName == context.packageName) return@forEach
-                val label = try { info.loadLabel(pm).toString() } catch (_: Throwable) { activity.packageName }
-                found[activity.packageName] = PackInfo(activity.packageName, label)
+            try {
+                val result = query(Intent(action))
+                result.forEach { info ->
+                    val activity = info.activityInfo ?: return@forEach
+                    if (activity.packageName == context.packageName) return@forEach
+                    val label = try { info.loadLabel(pm).toString() } catch (_: Throwable) { activity.packageName }
+                    found[activity.packageName] = PackInfo(activity.packageName, label)
+                }
+            } catch (_: Throwable) {
+                // One unavailable pack query must not hide packs found through other actions.
             }
         }
         return found.values.sortedBy { it.label.lowercase() }

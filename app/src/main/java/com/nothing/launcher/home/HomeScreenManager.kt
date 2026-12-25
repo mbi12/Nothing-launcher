@@ -130,11 +130,11 @@ class HomeScreenManager(
 
     fun reconcile(): Boolean = layoutStore.update { layout ->
         layout.pages.forEach { page ->
-            page.shortcuts.removeAll { discovery.find(it.component) == null }
+            page.shortcuts.removeAll { discovery.isDefinitelyUninstalled(it.component) }
         }
         for (i in layout.dock.indices) {
             val component = layout.dock[i]
-            if (component != null && !discovery.isInstalled(component)) layout.dock[i] = null
+            if (component != null && discovery.isDefinitelyUninstalled(component)) layout.dock[i] = null
         }
     }
 
