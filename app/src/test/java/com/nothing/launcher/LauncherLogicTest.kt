@@ -44,6 +44,8 @@ class LauncherLogicTest {
         assertEquals(16, GridMath.capacity(4, 4))
         assertEquals(9, GridMath.capacity(1, 1))
         assertEquals(36, GridMath.capacity(99, 99))
+        assertEquals(8, GridMath.defaultHomeShortcutCount(4))
+        assertEquals(10, GridMath.defaultHomeShortcutCount(5))
         assertEquals(listOf(0, 1, 2), GridMath.normalizedSlots(listOf(8, 2, 2, 5), 4, 4))
     }
 }

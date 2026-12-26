@@ -29,6 +29,7 @@ import com.nothing.launcher.model.WidgetType
 import com.nothing.launcher.ui.AnimationController
 import com.nothing.launcher.ui.DotIconView
 import com.nothing.launcher.ui.ThemeManager
+import com.nothing.launcher.util.GridMath
 import com.nothing.launcher.widget.NothingWidgetView
 import com.nothing.launcher.widget.WeatherRepository
 import com.nothing.launcher.widget.WidgetViewFactory
@@ -156,7 +157,9 @@ class HomeScreenManager(
         }.toMutableList()
         while (dockDefaults.size < settings.dockCount) dockDefaults.add(null)
         while (dockDefaults.size > settings.dockCount) dockDefaults.removeAt(dockDefaults.lastIndex)
-        val shortcuts = apps.filter { it.id !in used }.take(settings.homeColumns * settings.homeRows)
+        // Keep a fresh stock-inspired home uncluttered; the drawer still exposes every app.
+        // Existing initialized layouts are never rewritten by this default.
+        val shortcuts = apps.filter { it.id !in used }.take(GridMath.defaultHomeShortcutCount(settings.homeColumns))
             .mapIndexed { index, app -> Shortcut(app.id, index) }.toMutableList()
         return layoutStore.update { layout ->
             layout.initialized = true
