@@ -156,6 +156,9 @@ object BackupManager {
         .put("dockLabels", s.dockLabels)
         .put("clock24Hour", s.clock24Hour)
         .put("clockStyle", s.clockStyle)
+        .put("iconStyle", s.iconStyle)
+        .put("homeLabels", s.homeLabels)
+        .put("showHomeClock", s.showHomeClock)
         .put("dateFormat", s.dateFormat)
         .put("font", s.font)
         .put("darkTheme", s.darkTheme)
@@ -182,11 +185,15 @@ object BackupManager {
             require(packageName.isNotBlank() && hidden.add(packageName)) { "Invalid hidden package list" }
         }
         val wallpaper = j.getString("wallpaper")
-        require(wallpaper in setOf("plain", "dots", "grid", "system", "custom")) { "Invalid wallpaper" }
+        require(wallpaper in setOf("stock", "plain", "dots", "grid", "system", "custom")) { "Invalid wallpaper" }
         val font = j.getString("font")
         require(font in setOf("doto", "system")) { "Invalid font" }
-        val clockStyle = if (j.has("clockStyle")) j.getString("clockStyle") else "solid"
-        require(clockStyle in setOf("solid", "dots")) { "Invalid clock style" }
+        val clockStyle = if (j.has("clockStyle")) j.getString("clockStyle") else "analog"
+        require(clockStyle in setOf("analog", "solid", "dots")) { "Invalid clock style" }
+        val iconStyle = if (j.has("iconStyle")) j.getString("iconStyle") else "original"
+        require(iconStyle in setOf("original", "monochrome")) { "Invalid icon style" }
+        val homeLabels = if (j.has("homeLabels")) j.getBoolean("homeLabels") else true
+        val showHomeClock = if (j.has("showHomeClock")) j.getBoolean("showHomeClock") else true
         val dateFormat = j.getString("dateFormat")
         require(dateFormat.isNotBlank() && dateFormat.length <= 64) { "Invalid date format" }
         try { SimpleDateFormat(dateFormat, Locale.US) } catch (error: Throwable) {
@@ -221,7 +228,10 @@ object BackupManager {
             iconPack = j.getString("iconPack"),
             showWeather = j.getBoolean("showWeather"),
             onboardingComplete = j.getBoolean("onboardingComplete"),
-            clockStyle = clockStyle
+            clockStyle = clockStyle,
+            iconStyle = iconStyle,
+            homeLabels = homeLabels,
+            showHomeClock = showHomeClock
         )
     }
 

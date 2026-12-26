@@ -58,11 +58,16 @@ class LayoutValidationTest {
         assertFalse(LayoutJson.isValidComponent("com.example /Main"))
     }
 
-    @Test fun readableVisualDefaultsAreStable() {
+    @Test fun os3VisualDefaultsAreStable() {
         val settings = LauncherSettings()
         assertEquals("system", settings.font)
-        assertEquals("solid", settings.clockStyle)
+        assertEquals("analog", settings.clockStyle)
+        assertEquals("stock", settings.wallpaper)
+        assertEquals("original", settings.iconStyle)
+        assertEquals(4, settings.dockCount)
         assertTrue(settings.dockLabels)
+        assertTrue(settings.homeLabels)
+        assertTrue(settings.showHomeClock)
     }
 
     @Test fun settingsSnapshotIsBoundedAndUsesKnownValues() {
@@ -75,19 +80,21 @@ class LayoutValidationTest {
             animationSpeed = -4,
             font = "unknown",
             clockStyle = "unknown",
+            iconStyle = "unknown",
             wallpaper = "unknown",
             dateFormat = "",
             hiddenPackages = setOf("", "com.example")
         ).sanitized()
         assertEquals(80, settings.iconSizeDp)
-        assertEquals(3, settings.homeColumns)
+        assertEquals(4, settings.homeColumns)
         assertEquals(6, settings.homeRows)
-        assertEquals(3, settings.drawerColumns)
+        assertEquals(4, settings.drawerColumns)
         assertEquals(5, settings.dockCount)
         assertEquals(0, settings.animationSpeed)
         assertEquals("system", settings.font)
-        assertEquals("solid", settings.clockStyle)
-        assertEquals("plain", settings.wallpaper)
+        assertEquals("analog", settings.clockStyle)
+        assertEquals("original", settings.iconStyle)
+        assertEquals("stock", settings.wallpaper)
         assertEquals("EEE, d MMM", settings.dateFormat)
         assertEquals(setOf("com.example"), settings.hiddenPackages)
     }

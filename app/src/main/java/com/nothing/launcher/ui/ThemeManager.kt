@@ -13,7 +13,7 @@ import androidx.core.view.WindowCompat
 import com.nothing.launcher.R
 import com.nothing.launcher.data.LauncherSettings
 
-/** Central monochrome theme, wallpaper, inset and typeface application. */
+/** Central Nothing OS-inspired theme, wallpaper, inset and typeface application. */
 object ThemeManager {
     private var doto: Typeface? = null
 
@@ -27,8 +27,24 @@ object ThemeManager {
         return doto ?: Typeface.SANS_SERIF
     }
 
+    /** Nothing's red is not used as a permanent launcher accent. */
     fun accent(settings: LauncherSettings): Int =
-        if (settings.darkTheme) Color.rgb(215, 25, 33) else Color.rgb(190, 20, 30)
+        if (settings.darkTheme) Color.rgb(214, 214, 214) else Color.rgb(48, 48, 48)
+
+    fun homeLabelColor(settings: LauncherSettings): Int =
+        if (settings.wallpaper == "stock" || settings.darkTheme) Color.WHITE else Color.BLACK
+
+    fun homeIconDark(settings: LauncherSettings): Boolean =
+        if (settings.wallpaper == "stock") false else settings.darkTheme
+
+    fun homeSurfaceColor(settings: LauncherSettings): Int = when {
+        settings.wallpaper == "stock" -> Color.rgb(248, 248, 248)
+        settings.darkTheme -> Color.rgb(24, 24, 24)
+        else -> Color.rgb(248, 248, 248)
+    }
+
+    fun homeOnSurfaceColor(settings: LauncherSettings): Int =
+        if (settings.wallpaper == "stock" || !settings.darkTheme) Color.rgb(20, 20, 20) else Color.WHITE
 
     fun applyMain(activity: Activity, settings: LauncherSettings) {
         val root = activity.findViewById<View>(R.id.root) ?: return
@@ -36,35 +52,41 @@ object ThemeManager {
         val image = activity.findViewById<ImageView>(R.id.wallpaperImage)
         val scrim = activity.findViewById<View>(R.id.wallpaperScrim)
         val foreground = if (settings.darkTheme) Color.WHITE else Color.BLACK
-        val secondary = if (settings.darkTheme) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
+        val onSurface = homeOnSurfaceColor(settings)
+        val onSurfaceSecondary = if (onSurface == Color.WHITE) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
         val window = activity.window
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !settings.darkTheme
-            isAppearanceLightNavigationBars = !settings.darkTheme
+            isAppearanceLightStatusBars = !settings.darkTheme && settings.wallpaper != "stock"
+            isAppearanceLightNavigationBars = !settings.darkTheme && settings.wallpaper != "stock"
         }
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = if (settings.darkTheme) Color.BLACK else Color.WHITE
+        window.navigationBarColor = if (settings.wallpaper in setOf("stock", "system", "custom")) {
+            Color.TRANSPARENT
+        } else if (settings.darkTheme) Color.BLACK else Color.WHITE
 
-        activity.findViewById<TextView>(R.id.dateText)?.setTextColor(foreground)
-        activity.findViewById<TextView>(R.id.weatherText)?.setTextColor(secondary)
-        activity.findViewById<TextView>(R.id.settingsLink)?.setTextColor(accent(settings))
-        activity.findViewById<TextView>(R.id.drawerHandle)?.setTextColor(foreground)
-        activity.findViewById<TextView>(R.id.trashZone)?.setTextColor(secondary)
-        activity.findViewById<View>(R.id.drawerContainer)?.setBackgroundColor(if (settings.darkTheme) Color.BLACK else Color.WHITE)
-        activity.findViewById<View>(R.id.dockRecycler)?.setBackgroundResource(
-            if (settings.darkTheme) R.drawable.bg_dock else R.drawable.bg_dock_light
+        activity.findViewById<TextView>(R.id.dateText)?.setTextColor(onSurface)
+        activity.findViewById<TextView>(R.id.dateDayText)?.setTextColor(onSurface)
+        activity.findViewById<TextView>(R.id.weatherText)?.setTextColor(onSurfaceSecondary)
+        activity.findViewById<TextView>(R.id.settingsLink)?.setTextColor(homeLabelColor(settings))
+        activity.findViewById<TextView>(R.id.drawerHandle)?.setTextColor(onSurfaceSecondary)
+        activity.findViewById<TextView>(R.id.trashZone)?.setTextColor(homeLabelColor(settings))
+        activity.findViewById<View>(R.id.dateCard)?.setBackgroundResource(
+            if (settings.wallpaper == "stock" || !settings.darkTheme) R.drawable.bg_date_card else R.drawable.bg_date_card_dark
         )
+        activity.findViewById<View>(R.id.drawerContainer)?.setBackgroundColor(if (settings.darkTheme) Color.BLACK else Color.WHITE)
+        activity.findViewById<View>(R.id.dockRecycler)?.setBackgroundColor(Color.TRANSPARENT)
         activity.findViewById<View>(R.id.drawerHandle)?.setBackgroundResource(
-            if (settings.darkTheme) R.drawable.bg_handle else R.drawable.bg_handle_light
+            if (settings.wallpaper == "stock" || !settings.darkTheme) R.drawable.bg_search_pill else R.drawable.bg_search_pill_dark
         )
         listOf(R.id.btnAddShortcut, R.id.btnAddWidget, R.id.btnAddPage, R.id.btnRemovePage,
             R.id.btnMovePageLeft, R.id.btnMovePageRight).forEach { id ->
-            activity.findViewById<TextView>(id)?.setTextColor(foreground)
+            activity.findViewById<TextView>(id)?.setTextColor(homeLabelColor(settings))
         }
         activity.findViewById<TextView>(R.id.btnDoneEdit)?.setTextColor(accent(settings))
         activity.findViewById<DotMatrixClockView>(R.id.clockView)?.apply {
-            dotColor = foreground
-            accentColor = accent(settings)
+            dotColor = if (settings.wallpaper == "stock") Color.rgb(20, 20, 20) else foreground
+            accentColor = if (settings.wallpaper == "stock") Color.rgb(130, 130, 130) else accent(settings)
+            clockBackgroundColor = homeSurfaceColor(settings)
             clockStyle = settings.clockStyle
         }
 
@@ -82,7 +104,7 @@ object ThemeManager {
                 home?.background = ColorDrawable(Color.TRANSPARENT)
                 image?.visibility = View.VISIBLE
                 scrim?.visibility = View.VISIBLE
-                scrim?.setBackgroundColor(if (settings.darkTheme) 0x99000000.toInt() else 0x99FFFFFF.toInt())
+                scrim?.setBackgroundColor(if (settings.darkTheme) 0x55000000 else 0x55FFFFFF)
                 try {
                     image?.setImageURI(Uri.parse(settings.wallpaperUri ?: ""))
                     if (image?.drawable == null) image?.visibility = View.GONE
@@ -96,6 +118,7 @@ object ThemeManager {
                 scrim?.visibility = View.GONE
                 home?.background = null
                 val resource = when {
+                    settings.wallpaper == "stock" -> R.drawable.wallpaper_stock
                     settings.wallpaper == "dots" && settings.darkTheme -> R.drawable.wallpaper_dots
                     settings.wallpaper == "grid" && settings.darkTheme -> R.drawable.wallpaper_grid
                     settings.wallpaper == "dots" -> R.drawable.wallpaper_dots_light

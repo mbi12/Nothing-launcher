@@ -3,6 +3,8 @@ package com.nothing.launcher.icon
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -12,8 +14,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Solid, rounded monochrome artwork for the default launcher theme.
- * Dots are deliberately not used here; the clock can provide that accent separately.
+ * Circular artwork for the Nothing OS-inspired home. Original installed artwork remains the
+ * default; monochrome is an optional grayscale treatment, with geometric/monogram fallbacks.
  */
 object SolidIconRenderer {
     fun render(glyph: Glyph, sizePx: Int, dark: Boolean): Bitmap {
@@ -178,8 +180,8 @@ object SolidIconRenderer {
         return bitmap
     }
 
-    /** Preserve the app's recognizable artwork and clip it to a rounded tile. */
-    fun drawable(drawable: Drawable, sizePx: Int, dark: Boolean): Bitmap {
+    /** Preserve recognizable artwork inside a circle; optional monochrome keeps its shapes. */
+    fun drawable(drawable: Drawable, sizePx: Int, dark: Boolean, monochrome: Boolean = false): Bitmap {
         val size = sizePx.coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -189,12 +191,15 @@ object SolidIconRenderer {
         val copy = drawable.mutate()
         copy.setBounds(0, 0, 128, 128)
         copy.draw(sourceCanvas)
-        val inset = size * 0.13f
+        val inset = size * 0.14f
         val destination = RectF(inset, inset, size - inset, size - inset)
         val clip = Path().apply {
-            addRoundRect(destination, size * 0.16f, size * 0.16f, Path.Direction.CW)
+            addCircle(size / 2f, size / 2f, size / 2f - inset, Path.Direction.CW)
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (monochrome) {
+            paint.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
         canvas.save()
         canvas.clipPath(clip)
         canvas.drawBitmap(source, null, destination, paint)
@@ -204,24 +209,19 @@ object SolidIconRenderer {
     }
 
     private fun drawBackground(canvas: Canvas, size: Int, dark: Boolean) {
-        val inset = size * 0.035f
+        val inset = size * 0.025f
+        val radius = size / 2f - inset
         val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (dark) Color.rgb(20, 20, 20) else Color.rgb(240, 240, 240)
+            color = if (dark) Color.rgb(24, 24, 24) else Color.rgb(248, 248, 248)
             style = Paint.Style.FILL
         }
-        canvas.drawRoundRect(
-            RectF(inset, inset, size - inset, size - inset),
-            size * 0.22f, size * 0.22f, background
-        )
+        canvas.drawCircle(size / 2f, size / 2f, radius, background)
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (dark) Color.rgb(52, 52, 52) else Color.rgb(208, 208, 208)
+            color = if (dark) Color.rgb(62, 62, 62) else Color.rgb(214, 214, 214)
             style = Paint.Style.STROKE
-            strokeWidth = (size * 0.012f).coerceAtLeast(1f)
+            strokeWidth = (size * 0.009f).coerceAtLeast(1f)
         }
-        canvas.drawRoundRect(
-            RectF(inset, inset, size - inset, size - inset),
-            size * 0.22f, size * 0.22f, border
-        )
+        canvas.drawCircle(size / 2f, size / 2f, radius, border)
     }
 
     private fun iconPaint(size: Int, dark: Boolean, style: Paint.Style) = Paint(Paint.ANTI_ALIAS_FLAG).apply {

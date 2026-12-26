@@ -47,20 +47,24 @@ class SettingsStore(private val context: Context) {
             storedVersion = p[Keys.VISUAL_DEFAULTS_VERSION] ?: 0,
             storedFont = p[Keys.FONT],
             storedDockLabels = p[Keys.DOCK_LABELS],
-            storedClockStyle = p[Keys.CLOCK_STYLE]
+            storedClockStyle = p[Keys.CLOCK_STYLE],
+            storedWallpaper = p[Keys.WALLPAPER],
+            storedIconStyle = p[Keys.ICON_STYLE],
+            storedHomeLabels = p[Keys.HOME_LABELS],
+            storedShowHomeClock = p[Keys.SHOW_HOME_CLOCK]
         )
         return LauncherSettings(
             iconSizeDp = p[Keys.ICON_SIZE] ?: 56,
             homeColumns = p[Keys.HOME_COLUMNS] ?: 4,
             homeRows = p[Keys.HOME_ROWS] ?: 4,
             drawerColumns = p[Keys.DRAWER_COLUMNS] ?: 4,
-            dockCount = p[Keys.DOCK_COUNT] ?: 5,
+            dockCount = p[Keys.DOCK_COUNT] ?: 4,
             dockLabels = visual.dockLabels,
             clock24Hour = p[Keys.CLOCK_24] ?: true,
             dateFormat = p[Keys.DATE_FORMAT] ?: "EEE, d MMM",
             font = visual.font,
             darkTheme = p[Keys.DARK_THEME] ?: true,
-            wallpaper = p[Keys.WALLPAPER] ?: "plain",
+            wallpaper = visual.wallpaper,
             wallpaperUri = p[Keys.WALLPAPER_URI],
             drawerSort = p[Keys.DRAWER_SORT] ?: true,
             animationSpeed = p[Keys.ANIMATION_SPEED] ?: 1,
@@ -74,7 +78,10 @@ class SettingsStore(private val context: Context) {
             iconPack = p[Keys.ICON_PACK] ?: "",
             showWeather = p[Keys.SHOW_WEATHER] ?: false,
             onboardingComplete = p[Keys.ONBOARDING] ?: false,
-            clockStyle = visual.clockStyle
+            clockStyle = visual.clockStyle,
+            iconStyle = visual.iconStyle,
+            homeLabels = visual.homeLabels,
+            showHomeClock = visual.showHomeClock
         ).sanitized()
     }
 
@@ -104,6 +111,9 @@ class SettingsStore(private val context: Context) {
         p[Keys.SHOW_WEATHER] = n.showWeather
         p[Keys.ONBOARDING] = n.onboardingComplete
         p[Keys.CLOCK_STYLE] = n.clockStyle
+        p[Keys.ICON_STYLE] = n.iconStyle
+        p[Keys.HOME_LABELS] = n.homeLabels
+        p[Keys.SHOW_HOME_CLOCK] = n.showHomeClock
         p[Keys.VISUAL_DEFAULTS_VERSION] = LegacyVisualMigration.VERSION
     }
 
@@ -136,6 +146,9 @@ class SettingsStore(private val context: Context) {
             val SHOW_WEATHER = booleanPreferencesKey("show_weather")
             val ONBOARDING = booleanPreferencesKey("onboarding_complete")
             val CLOCK_STYLE = stringPreferencesKey("clock_style")
+            val ICON_STYLE = stringPreferencesKey("icon_style")
+            val HOME_LABELS = booleanPreferencesKey("home_labels")
+            val SHOW_HOME_CLOCK = booleanPreferencesKey("show_home_clock")
             val VISUAL_DEFAULTS_VERSION = intPreferencesKey("visual_defaults_version")
         }
     }

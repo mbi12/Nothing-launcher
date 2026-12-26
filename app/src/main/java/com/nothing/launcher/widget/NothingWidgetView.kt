@@ -53,8 +53,9 @@ class NothingWidgetView(
 
     private companion object { const val USAGE_OPS = "android:usage_stats" }
 
-    private val foregroundColor = if (settings.darkTheme) Color.WHITE else Color.BLACK
-    private val secondaryColor = if (settings.darkTheme) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
+    private val surfaceColor = ThemeManager.homeSurfaceColor(settings)
+    private val foregroundColor = ThemeManager.homeOnSurfaceColor(settings)
+    private val secondaryColor = if (foregroundColor == Color.WHITE) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
     private val typeface: Typeface = ThemeManager.typeface(context, settings)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var weatherJob: Job? = null
@@ -110,11 +111,12 @@ class NothingWidgetView(
         minimumHeight = dp(132)
         val background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(12).toFloat()
-            setColor(if (settings.darkTheme) Color.rgb(13, 13, 13) else Color.WHITE)
-            setStroke(dp(1), if (settings.darkTheme) Color.rgb(42, 42, 42) else Color.rgb(224, 224, 224))
+            cornerRadius = dp(24).toFloat()
+            setColor(surfaceColor)
+            setStroke(dp(1), if (foregroundColor == Color.WHITE) Color.rgb(62, 62, 62) else Color.rgb(214, 214, 214))
         }
-        setBackground(background)
+        if (type == WidgetType.CLOCK && settings.clockStyle == "analog") setBackground(null)
+        else setBackground(background)
         when (type) {
             WidgetType.CLOCK -> buildClock()
             WidgetType.CALENDAR -> buildCalendar()
@@ -128,13 +130,15 @@ class NothingWidgetView(
     }
 
     private fun buildClock() {
-        addView(label("LOCAL TIME"))
+        if (settings.clockStyle != "analog") addView(label("LOCAL TIME"))
         val clock = DotMatrixClockView(context).apply {
             is24Hour = settings.clock24Hour
             clockStyle = settings.clockStyle
             dotColor = foregroundColor
             accentColor = ThemeManager.accent(settings)
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(88))
+            clockBackgroundColor = surfaceColor
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT,
+                dp(if (settings.clockStyle == "analog") 144 else 88))
             onMinuteTick = { dateView?.text = currentDate() }
         }
         addView(clock)
@@ -413,7 +417,7 @@ class NothingWidgetView(
         }
     }
 
-    private fun label(value: String) = text(value, 10, secondaryColor).apply { letterSpacing = 0.16f }
+    private fun label(value: String) = text(value, 10, secondaryColor).apply { letterSpacing = 0.06f }
     private fun text(value: String, size: Int, color: Int): TextView = TextView(context).apply {
         text = value; textSize = size.toFloat(); setTextColor(color); typeface = this@NothingWidgetView.typeface
         gravity = Gravity.CENTER_HORIZONTAL

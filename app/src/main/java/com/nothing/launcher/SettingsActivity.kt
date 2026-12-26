@@ -128,7 +128,7 @@ class SettingsActivity : AppCompatActivity() {
         ).forEach { (id, title) ->
             actionRow(content, title) { section = id; render() }
         }
-        description(content, "Nothing Launcher · readable monochrome design with a restrained red accent\nChanges apply live and are saved automatically.")
+        description(content, "Nothing Launcher · Nothing OS 3-inspired home with readable controls\nOriginal artwork and system sans are the defaults; changes apply live and are saved automatically.")
     }
 
     private fun showSection(id: String) {
@@ -157,9 +157,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun homeSection(content: LinearLayout) {
         seekRow(content, "Icon size", current.iconSizeDp, 40, 80, "dp") { update { s -> s.copy(iconSizeDp = it) } }
-        seekRow(content, "Home grid columns", current.homeColumns, 3, 6, "") { update { s -> s.copy(homeColumns = it) } }
+        seekRow(content, "Home grid columns", current.homeColumns, 4, 5, "") { update { s -> s.copy(homeColumns = it) } }
         seekRow(content, "Home grid rows", current.homeRows, 3, 6, "") { update { s -> s.copy(homeRows = it) } }
         seekRow(content, "Dock slots", current.dockCount, 4, 5, "") { update { s -> s.copy(dockCount = it) } }
+        switchRow(content, "Home app labels", current.homeLabels) { update { s -> s.copy(homeLabels = it) } }
         switchRow(content, "Dock labels", current.dockLabels) { update { s -> s.copy(dockLabels = it) } }
         actionRow(content, "Configure dock, shortcuts and pages") {
             startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_EDIT_MODE, true))
@@ -168,26 +169,37 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun drawerSection(content: LinearLayout) {
-        seekRow(content, "Drawer grid columns", current.drawerColumns, 3, 6, "") { update { s -> s.copy(drawerColumns = it) } }
+        seekRow(content, "Drawer grid columns", current.drawerColumns, 4, 5, "") { update { s -> s.copy(drawerColumns = it) } }
         switchRow(content, "Sort alphabetically", current.drawerSort) { update { s -> s.copy(drawerSort = it) } }
         actionRow(content, "Manage hidden applications") { section = "hidden"; render() }
         description(content, "The drawer queries Android's real LAUNCHER activities. Search matches labels and package names literally, including special characters.")
     }
 
     private fun iconsSection(content: LinearLayout) {
+        choiceRow(content, "Icon style", if (current.iconStyle == "monochrome") "Monochrome circles" else "Original artwork in circles",
+            listOf("original" to "Original artwork in circles", "monochrome" to "Monochrome circles (grayscale)")) {
+            update { s -> s.copy(iconStyle = it) }
+        }
         val packs = app.iconPackManager.discover()
         val options = mutableListOf("" to "Installed app artwork (built-in)")
         packs.forEach { options.add(it.packageName to it.label) }
         val selected = options.firstOrNull { it.first == current.iconPack }?.second ?: "Installed app artwork (built-in)"
         choiceRow(content, "Icon pack", selected, options) { update { s -> s.copy(iconPack = it) } }
-        description(content, "Installed app icons are kept recognizable and rendered at their exact target size. Geometric symbols and monograms are fallbacks only. Standard appfilter.xml icon packs are supported; missing entries fall back safely.")
+        description(content, "Original installed artwork is the default and is clipped to circular backgrounds. Monochrome is an optional grayscale treatment of the same artwork. Geometric symbols and monograms are fallbacks only. Standard appfilter.xml icon packs are supported; missing entries fall back safely.")
     }
 
     private fun clockSection(content: LinearLayout) {
         switchRow(content, "24-hour clock", current.clock24Hour) { update { s -> s.copy(clock24Hour = it) } }
-        choiceRow(content, "Clock style", if (current.clockStyle == "dots") "Dot matrix (optional)" else "Digital (readable)",
-            listOf("solid" to "Digital (readable)", "dots" to "Dot matrix (optional)")) {
+        val clockStyles = listOf(
+            "analog" to "Analog (Nothing OS 3 default)",
+            "solid" to "Digital (readable)",
+            "dots" to "Dot matrix (optional)"
+        )
+        choiceRow(content, "Clock style", clockStyles.firstOrNull { it.first == current.clockStyle }?.second ?: "Analog", clockStyles) {
             update { s -> s.copy(clockStyle = it) }
+        }
+        switchRow(content, "Show clock and date on home", current.showHomeClock) {
+            update { s -> s.copy(showHomeClock = it) }
         }
         val dates = listOf(
             "EEE, d MMM" to "Tue, 25 Dec",
@@ -204,19 +216,20 @@ class SettingsActivity : AppCompatActivity() {
             update { s -> s.copy(showWeather = enabled) }
             if (enabled) locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
         }
-        description(content, "Digital is the default for legibility; dot matrix remains available as a Nothing-inspired accent. The clock updates from ACTION_TIME_TICK once per minute—no polling loop. Doto is bundled under the SIL Open Font License.")
+        description(content, "Analog is the default for the selected Nothing OS 3 direction; digital and dot matrix remain optional. The clock updates from ACTION_TIME_TICK once per minute—no polling loop. Doto is bundled under the SIL Open Font License.")
     }
 
     private fun themeSection(content: LinearLayout) {
-        switchRow(content, "Dark theme (pure black)", current.darkTheme) { update { s -> s.copy(darkTheme = it) } }
+        switchRow(content, "Dark drawer and surfaces", current.darkTheme) { update { s -> s.copy(darkTheme = it) } }
         val wallpapers = listOf(
+            "stock" to "Nothing OS 3-inspired blue",
             "plain" to "Plain monochrome",
             "dots" to "Dot field",
             "grid" to "Geometric grid",
             "system" to "System wallpaper",
             "custom" to "Choose image…"
         )
-        choiceRow(content, "Wallpaper", wallpapers.firstOrNull { it.first == current.wallpaper }?.second ?: "Plain monochrome", wallpapers) { value ->
+        choiceRow(content, "Wallpaper", wallpapers.firstOrNull { it.first == current.wallpaper }?.second ?: "Nothing OS 3-inspired blue", wallpapers) { value ->
             if (value == "custom") wallpaperPicker.launch(arrayOf("image/*"))
             else update { s -> s.copy(wallpaper = value) }
         }

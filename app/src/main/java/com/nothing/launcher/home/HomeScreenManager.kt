@@ -166,7 +166,7 @@ class HomeScreenManager(
     }
 
     private fun reflow(layout: LauncherLayout, columns: Int, rows: Int) {
-        val capacity = columns.coerceIn(3, 6) * rows.coerceIn(3, 6)
+        val capacity = columns.coerceIn(4, 5) * rows.coerceIn(3, 6)
         var pending = mutableListOf<Shortcut>()
         layout.pages.forEach { page ->
             val all = (page.shortcuts.sortedBy { it.slot } + pending).toMutableList()
@@ -432,8 +432,11 @@ class HomeScreenManager(
             val label = holder.itemView.findViewById<TextView>(R.id.appLabel)
             val columnWidth = activity.resources.displayMetrics.widthPixels / settings.homeColumns.coerceAtLeast(1)
             val size = dp(settings.iconSizeDp).coerceAtMost((columnWidth - dp(16)).coerceAtLeast(dp(32)))
-            val foreground = if (settings.darkTheme) Color.WHITE else Color.BLACK
+            val foreground = ThemeManager.homeLabelColor(settings)
             label.setTextColor(foreground)
+            label.setShadowLayer(if (foreground == Color.WHITE) 2f else 0f, 0f, 1f,
+                if (foreground == Color.WHITE) 0x80000000.toInt() else Color.TRANSPARENT)
+            label.visibility = if (settings.homeLabels || shortcut == null && editing) View.VISIBLE else View.GONE
             label.typeface = ThemeManager.typeface(activity, settings)
             holder.itemView.background = if (editing) activity.getDrawable(if (settings.darkTheme) R.drawable.bg_card else R.drawable.bg_card_light) else null
             if (shortcut == null) {
@@ -445,7 +448,7 @@ class HomeScreenManager(
                 label.text = "UNAVAILABLE"
                 holder.itemView.contentDescription = "Unavailable shortcut"
             } else {
-                icon.bind(app, iconEngine, size, settings.darkTheme)
+                icon.bind(app, iconEngine, size, ThemeManager.homeIconDark(settings))
                 label.text = app.label
                 holder.itemView.contentDescription = app.label
             }
@@ -490,7 +493,10 @@ class HomeScreenManager(
             val app = component?.let(discovery::find)
             val icon = holder.itemView.findViewById<DotIconView>(R.id.appIcon)
             val label = holder.itemView.findViewById<TextView>(R.id.appLabel)
-            label.setTextColor(if (currentSettings.darkTheme) Color.WHITE else Color.BLACK)
+            val foreground = ThemeManager.homeLabelColor(currentSettings)
+            label.setTextColor(foreground)
+            label.setShadowLayer(if (foreground == Color.WHITE) 2f else 0f, 0f, 1f,
+                if (foreground == Color.WHITE) 0x80000000.toInt() else Color.TRANSPARENT)
             label.typeface = ThemeManager.typeface(activity, currentSettings)
             label.visibility = if (currentSettings.dockLabels) View.VISIBLE else View.GONE
             val fallbackWidth = activity.resources.displayMetrics.widthPixels - dp(24)
@@ -514,7 +520,7 @@ class HomeScreenManager(
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             if (app != null) {
-                icon.bind(app, iconEngine, size, currentSettings.darkTheme)
+                icon.bind(app, iconEngine, size, ThemeManager.homeIconDark(currentSettings))
                 label.text = app.label
                 holder.itemView.contentDescription = app.label
             } else {

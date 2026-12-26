@@ -4,8 +4,8 @@
     <string name="accessibility_service_label">Nothing Launcher Gestures</string>
     <string name="accessibility_service_description">Optional: enables swipe-down notifications and double-tap lock. Nothing Launcher never requires this to run.</string>
 
-    <string name="onboarding_title">NOTHING\nLAUNCHER</string>
-    <string name="onboarding_body">A clean, readable home screen inspired by Nothing design.\n\nSet it as your default home app to get started. You can change this anytime in Settings > Apps > Default apps > Home app.</string>
+    <string name="onboarding_title">Nothing Launcher</string>
+    <string name="onboarding_body">A Nothing OS 3-inspired home with circular app artwork, an analog clock, and a simple app drawer.\n\nSet it as your default home app to get started. You can change this anytime in Settings > Apps > Default apps > Home app.</string>
     <string name="onboarding_set_default">Set as default home app</string>
     <string name="onboarding_continue">Continue</string>
     <string name="onboarding_note">No Google account needed. Optional gesture and music services stay off until you enable them.</string>

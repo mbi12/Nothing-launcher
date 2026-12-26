@@ -30,6 +30,15 @@ class IconEngine(context: Context) {
     }
 
     @Volatile private var iconPack: IconPackManager.IconPack? = null
+    @Volatile private var iconStyle: String = "original"
+
+    fun setIconStyle(style: String) {
+        val normalized = if (style == "monochrome") "monochrome" else "original"
+        if (iconStyle != normalized) {
+            iconStyle = normalized
+            cache.evictAll()
+        }
+    }
 
     fun setIconPack(pack: IconPackManager.IconPack?) {
         iconPack = pack
@@ -67,7 +76,7 @@ class IconEngine(context: Context) {
         val pack = iconPack
         val drawable = pack?.entries?.get(app.id) ?: pack?.entries?.get(app.packageName)
         // Keep the package prefix stable so package removal/update invalidation still works.
-        return "${app.packageName}/${app.className}/${app.updatedAt}/${app.label}/$sizePx/$dark/solid-v2/${pack?.packageName}/$drawable"
+        return "${app.packageName}/${app.className}/${app.updatedAt}/${app.label}/$sizePx/$dark/$iconStyle/circle-v3/${pack?.packageName}/$drawable"
     }
 
     private fun render(app: AppEntry, sizePx: Int, dark: Boolean): Bitmap {
@@ -77,7 +86,7 @@ class IconEngine(context: Context) {
             loadPackDrawable(pack.packageName, packDrawableName)
         } else null
         return if (packDrawable != null) {
-            try { SolidIconRenderer.drawable(packDrawable, sizePx, dark) }
+            try { SolidIconRenderer.drawable(packDrawable, sizePx, dark, iconStyle == "monochrome") }
             catch (_: Throwable) { renderDefault(app, sizePx, dark) }
         } else {
             renderDefault(app, sizePx, dark)
@@ -88,7 +97,7 @@ class IconEngine(context: Context) {
         // Real artwork is the primary default: category glyphs must not erase app identity.
         val artwork = loadAppIcon(app)
         if (artwork != null) {
-            try { return SolidIconRenderer.drawable(artwork, sizePx, dark) }
+            try { return SolidIconRenderer.drawable(artwork, sizePx, dark, iconStyle == "monochrome") }
             catch (_: Throwable) { /* use the safe geometric/monogram fallback below */ }
         }
         val glyph = GlyphLibrary.forApp(app)

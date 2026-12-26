@@ -367,6 +367,7 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         findViewById<View>(R.id.homeContainer).setOnLongClickListener { home.setEditing(true); true }
+        findViewById<View>(R.id.homeClockWidget).setOnLongClickListener { home.setEditing(true); true }
         findViewById<View>(R.id.btnAddShortcut).setOnClickListener {
             AppPicker.show(this, apps, "Add shortcut") { home.addShortcut(it) }
         }
@@ -415,6 +416,7 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
 
     private fun applySettings() {
         animation.speed = currentSettings.animationSpeed
+        app.iconEngine.setIconStyle(currentSettings.iconStyle)
         val packId = currentSettings.iconPack
         if (loadedPack != packId) reloadIconPack()
         ThemeManager.applyMain(this, currentSettings)
@@ -423,7 +425,9 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
             is24Hour = currentSettings.clock24Hour
             clockStyle = currentSettings.clockStyle
         }
-        listOf(R.id.dateText, R.id.weatherText, R.id.settingsLink, R.id.drawerHandle).forEach { id ->
+        findViewById<View>(R.id.homeClockWidget).visibility =
+            if (currentSettings.showHomeClock) View.VISIBLE else View.GONE
+        listOf(R.id.dateDayText, R.id.dateText, R.id.weatherText, R.id.settingsLink, R.id.drawerHandle).forEach { id ->
             findViewById<TextView>(id)?.typeface = typeface
         }
         updateDate()
@@ -435,12 +439,15 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
     }
 
     private fun updateDate() {
+        val now = Date()
         val view = findViewById<TextView>(R.id.dateText) ?: return
         view.text = try {
-            SimpleDateFormat(currentSettings.dateFormat, Locale.getDefault()).format(Date())
+            SimpleDateFormat(currentSettings.dateFormat, Locale.getDefault()).format(now)
         } catch (_: Throwable) {
-            SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+            SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now)
         }
+        findViewById<TextView>(R.id.dateDayText)?.text =
+            SimpleDateFormat("d", Locale.getDefault()).format(now)
     }
 
     private fun updateWeatherLine() {
@@ -531,7 +538,7 @@ class MainActivity : AppCompatActivity(), AppDrawerFragment.Host {
                 val added = home.addWidget(page, WidgetPlacement(
                     UUID.randomUUID().toString(),
                     type.id,
-                    span = if (type == WidgetType.CLOCK || type == WidgetType.CALENDAR) 2 else 1
+                    span = 1
                 ))
                 if (!added) Toast.makeText(this, "Widget could not be saved", Toast.LENGTH_SHORT).show()
                 if (type == WidgetType.WEATHER && added) requestWeatherPermission()

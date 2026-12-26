@@ -2,6 +2,7 @@ package com.nothing.launcher.drawer
 
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nothing.launcher.R
+import com.nothing.launcher.SettingsActivity
 import com.nothing.launcher.data.LauncherSettings
 import com.nothing.launcher.icon.IconEngine
 import com.nothing.launcher.model.AppEntry
@@ -76,8 +78,8 @@ class AppDrawerFragment : Fragment() {
             if (action == EditorInfo.IME_ACTION_SEARCH) { filter(); true } else false
         }
         clear?.setOnClickListener { search?.setText(""); search?.requestFocus() }
-        view.findViewById<View>(R.id.drawerClose)?.setOnClickListener {
-            host?.closeDrawer()
+        view.findViewById<View>(R.id.drawerSettings)?.setOnClickListener {
+            startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
         applyTheme()
         filter()
@@ -123,21 +125,13 @@ class AppDrawerFragment : Fragment() {
         val secondary = if (settings.darkTheme) Color.rgb(158, 158, 158) else Color.rgb(80, 80, 80)
         view.setBackgroundColor(if (settings.darkTheme) Color.BLACK else Color.WHITE)
         view.findViewById<View>(R.id.searchBox)?.background = GradientDrawable().apply {
-            cornerRadius = 22 * resources.displayMetrics.density
+            cornerRadius = 28 * resources.displayMetrics.density
             setColor(if (settings.darkTheme) Color.rgb(34, 34, 34) else Color.rgb(242, 242, 242))
             setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1),
                 if (settings.darkTheme) Color.rgb(74, 74, 74) else Color.rgb(208, 208, 208))
         }
         val typeface = ThemeManager.typeface(requireContext(), settings)
-        view.findViewById<TextView>(R.id.drawerTitle)?.apply {
-            setTextColor(foreground)
-            this.typeface = typeface
-        }
-        view.findViewById<TextView>(R.id.drawerSubtitle)?.apply {
-            setTextColor(secondary)
-            this.typeface = typeface
-        }
-        view.findViewById<TextView>(R.id.drawerClose)?.setTextColor(foreground)
+        view.findViewById<TextView>(R.id.drawerSettings)?.setTextColor(foreground)
         search?.setTextColor(foreground)
         search?.setHintTextColor(secondary)
         search?.typeface = typeface

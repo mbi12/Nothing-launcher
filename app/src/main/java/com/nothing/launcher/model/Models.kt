@@ -43,7 +43,7 @@ data class LauncherLayout(
     val version: Int = LayoutJson.CURRENT_VERSION,
     var initialized: Boolean = false,
     var pages: MutableList<HomePage> = mutableListOf(HomePage()),
-    var dock: MutableList<String?> = MutableList(5) { null }
+    var dock: MutableList<String?> = MutableList(4) { null }
 ) {
     fun deepCopy(): LauncherLayout = LauncherLayout(
         version = version,

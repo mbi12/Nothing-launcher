@@ -13,10 +13,11 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** Readable digital clock by default, with an optional dot-matrix Nothing accent. */
+/** Analog Nothing OS-style clock, with readable digital and optional dot-matrix alternatives. */
 class DotMatrixClockView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -26,11 +27,13 @@ class DotMatrixClockView @JvmOverloads constructor(
         set(value) { field = value; updateTime() }
     var dotColor: Int = Color.WHITE
         set(value) { field = value; invalidate() }
-    var accentColor: Int = Color.rgb(215, 25, 33)
+    var accentColor: Int = Color.rgb(120, 120, 120)
         set(value) { field = value; invalidate() }
-    var clockStyle: String = "solid"
+    var clockBackgroundColor: Int = Color.TRANSPARENT
+        set(value) { field = value; invalidate() }
+    var clockStyle: String = "analog"
         set(value) {
-            field = if (value == "dots") "dots" else "solid"
+            field = if (value in setOf("analog", "solid", "dots")) value else "analog"
             requestLayout()
             invalidate()
         }
@@ -48,6 +51,8 @@ class DotMatrixClockView @JvmOverloads constructor(
     private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private var timeText = ""
     private var periodText = ""
+    private var hourValue = 0
+    private var minuteValue = 0
     private var registered = false
 
     private val receiver = object : BroadcastReceiver() {
@@ -89,6 +94,9 @@ class DotMatrixClockView @JvmOverloads constructor(
 
     private fun updateTime() {
         val now = Date()
+        val calendar = Calendar.getInstance().apply { time = now }
+        hourValue = calendar.get(Calendar.HOUR_OF_DAY)
+        minuteValue = calendar.get(Calendar.MINUTE)
         timeText = SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm", Locale.US).format(now)
         periodText = if (is24Hour) "" else SimpleDateFormat("a", Locale.US).format(now)
         contentDescription = SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", Locale.US).format(now)
@@ -98,6 +106,11 @@ class DotMatrixClockView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val density = resources.displayMetrics.density
+        if (clockStyle == "analog") {
+            val desired = (144 * density).toInt()
+            setMeasuredDimension(resolveSize(desired, widthMeasureSpec), resolveSize(desired, heightMeasureSpec))
+            return
+        }
         if (clockStyle == "dots") {
             val units = measureUnits(timeText, false) + if (periodText.isEmpty()) 0 else 9
             val desiredHeight = (72 * density).toInt()
@@ -118,7 +131,57 @@ class DotMatrixClockView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (clockStyle == "dots") drawDots(canvas) else drawDigital(canvas)
+        when (clockStyle) {
+            "analog" -> drawAnalog(canvas)
+            "dots" -> drawDots(canvas)
+            else -> drawDigital(canvas)
+        }
+    }
+
+    private fun drawAnalog(canvas: Canvas) {
+        val size = minOf(width - paddingLeft - paddingRight, height - paddingTop - paddingBottom).coerceAtLeast(1)
+        val cx = paddingLeft + (width - paddingLeft - paddingRight) / 2f
+        val cy = paddingTop + (height - paddingTop - paddingBottom) / 2f
+        val radius = size / 2f - size * 0.035f
+        if (clockBackgroundColor != Color.TRANSPARENT) {
+            val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = clockBackgroundColor
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, cy, radius, background)
+        }
+        val handPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = dotColor
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        for (tick in 0 until 60) {
+            val angle = Math.toRadians((tick * 6 - 90).toDouble())
+            val major = tick % 5 == 0
+            val outer = radius * 0.90f
+            val inner = radius * if (major) 0.76f else 0.84f
+            handPaint.strokeWidth = size * if (major) 0.018f else 0.007f
+            canvas.drawLine(
+                cx + kotlin.math.cos(angle).toFloat() * inner,
+                cy + kotlin.math.sin(angle).toFloat() * inner,
+                cx + kotlin.math.cos(angle).toFloat() * outer,
+                cy + kotlin.math.sin(angle).toFloat() * outer,
+                handPaint
+            )
+        }
+        val minuteAngle = Math.toRadians((minuteValue * 6 - 90).toDouble())
+        val hourAngle = Math.toRadians(((hourValue % 12) * 30 + minuteValue * 0.5 - 90).toDouble())
+        handPaint.strokeWidth = size * 0.026f
+        canvas.drawLine(cx, cy, cx + kotlin.math.cos(hourAngle).toFloat() * radius * 0.48f,
+            cy + kotlin.math.sin(hourAngle).toFloat() * radius * 0.48f, handPaint)
+        handPaint.strokeWidth = size * 0.018f
+        canvas.drawLine(cx, cy, cx + kotlin.math.cos(minuteAngle).toFloat() * radius * 0.68f,
+            cy + kotlin.math.sin(minuteAngle).toFloat() * radius * 0.68f, handPaint)
+        val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, size * 0.025f, centerPaint)
     }
 
     private fun drawDigital(canvas: Canvas) {
