@@ -30,7 +30,7 @@ The debug variant has the application ID `com.nothing.launcher.debug`. The relea
 
 ### Prebuilt debug artifact from CI
 
-Redesign app-source commit `68fb09c` passed [Actions run `51855448705`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705). Download [`Nothing-Launcher-debug` artifact `17875412072`](https://github.com/mbi12/Nothing-launcher/actions/runs/51855448705/artifacts/17875412072), which contains the APK plus `apk-badging.txt` and `apk-sha256.txt`. CI verified 21 JVM tests, the debug signature, and launchable badging. Later documentation-only commits do not change the app sources; choose the artifact for the source commit you intend to install. This does not replace reviewing the hash, installing it yourself, or testing on your device. The sandbox could not download signed artifact blobs, so no installation claim is made here.
+App-source commit `82dd968cdde558e0a73c4f2c576c0d747146e888` passed [Actions run `51920593488`](https://github.com/mbi12/Nothing-launcher/actions/runs/51920593488). Download [`Nothing-Launcher-debug` artifact `17901466078`](https://github.com/mbi12/Nothing-launcher/actions/runs/51920593488/artifacts/17901466078), which contains the APK plus `apk-badging.txt` and `apk-sha256.txt`. CI verified **23 JVM tests**, the debug signature, and launchable badging. Later documentation-only commits do not change the app sources; choose the artifact for the source commit you intend to install. This does not replace reviewing the hash, installing it yourself, or testing on your device. The sandbox could not download signed artifact blobs, so no installation claim is made here.
 
 ### Command-line installation
 

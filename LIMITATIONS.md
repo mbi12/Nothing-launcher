@@ -2,10 +2,10 @@
 
 ## Verification limitation for this handoff
 
-- Redesign app-source commit `68fb09c39221b7118bcf21785610acd78e0cec4d` passed hosted CI run `51855448705`: a clean real Gradle/AGP build, 21 JVM tests with zero failures/errors/skips, instrumentation-test compilation, and APK badging/signature checks. Later documentation-only commits do not alter those app sources; use the run matching the commit you install.
-- CI produced `Nothing-Launcher-debug` artifact `17875412072` (4,017,749 bytes). The sandbox's signed artifact and log downloads fail with `EOF`, so the APK was not downloaded, installed, or run here. CI verification is not release signing or device validation.
+- App-source commit `82dd968cdde558e0a73c4f2c576c0d747146e888` passed hosted CI run `51920593488`: a clean real Gradle/AGP build, **23 JVM tests** with zero failures/errors/skips, instrumentation-test compilation, and APK badging/signature checks. Later documentation-only commits do not alter those app sources; use the run matching the commit you install.
+- CI produced `Nothing-Launcher-debug` artifact `17901466078` (4,024,599 bytes). The sandbox's signed artifact and log downloads fail with `EOF`, so the APK was not downloaded, installed, or run here. CI verification is not release signing or device validation.
 - No physical Huawei P40, EMUI 12 device, emulator, or Android 10 device was available. No claim of device, battery, frame-rate, readability, visual-reference matching, or EMUI testing is made.
-- Local stubs were supplementary only; the hosted run supplied the real AndroidX/AGP dependency and compilation check. Runtime behavior still requires the device matrix in `TESTING.md`.
+- Earlier local stubs were supplementary only; the current hosted run supplied the real AndroidX/AGP dependency and compilation check. No local stub or resource-only result is presented as runtime proof. Runtime behavior still requires the device matrix in `TESTING.md`.
 
 ## Android platform restrictions
 
@@ -19,8 +19,8 @@
 ## Design and licensing
 
 - The proprietary Nothing OS font and original Nothing icon artwork are not bundled. Installed app/icon-pack artwork is rendered from the device at runtime. Original solid geometric symbols, monograms, and the optional dot-matrix clock provide fallbacks or accents. **Doto** is bundled as an optional OFL-licensed font; its license is included under `app/src/main/assets/fonts/`.
-- Dark and light themes use monochrome surfaces with a restrained red accent. System sans and a digital clock are the defaults; Doto, dot clocks, and dot wallpapers are optional. Bundled wallpaper patterns have dark and light variants.
-- Installed artwork is inset and clipped to rounded tiles, so badges, adaptive-icon masks, transparent artwork, and OEM icon shapes can look different from the system's original presentation. Geometric/monogram fallbacks are not identical to designer-drawn Nothing icons.
+- The selected direction is Nothing OS 3-inspired: an original blue wallpaper, analog clock/date shelf, circular icons, bottom dock, and pill search. System sans and original installed artwork are the defaults; digital/dot clocks, Doto, dot wallpapers, and grayscale monochrome icons are optional. This is not an exact proprietary OS reproduction.
+- Installed artwork is inset and clipped to circles, so badges, adaptive-icon masks, transparent artwork, and OEM icon shapes can look different from the system's original presentation. Grayscale monochrome is a treatment of installed artwork, not designer-drawn Nothing icons; geometric/monogram fallbacks are also not identical to Nothing assets.
 - Icon packs are supported through common `appfilter.xml` conventions and standard pack-discovery intents. Proprietary pack formats, dynamic icon-pack APIs, and every third-party pack cannot be guaranteed.
 - Readability, contrast, font scaling, dock fit, drawer hierarchy, and visual similarity still require on-device review; source inspection and resource linking cannot prove them.
 

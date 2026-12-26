@@ -7,7 +7,7 @@
 >
 > **Implementation note:** source for all phases has now been added on the active branch. Checkboxes below remain acceptance criteria, not claims of device testing. See `IMPLEMENTATION_STATUS.md` for the honest phase/deliverable status and `TESTING.md` for checks actually run.
 >
-> **Current readability refinement:** the latest direction supersedes conflicting dot-heavy visual bullets in this original plan. System sans, a digital clock, installed app artwork, visible dock labels, and solid progress are the defaults; dot-matrix clock, Doto, geometric glyph fallbacks, and dot wallpaper remain optional accents. Functional requirements and every unchecked acceptance/device test remain applicable. The original bullets are retained for traceability rather than presented as the current default design.
+> **Current Nothing OS 3-inspired direction:** the user selected the OS 3 stock-home structure and an analog clock default. The implementation uses an original blue wallpaper, analog clock/date shelf, circular original installed artwork, optional grayscale monochrome, readable system-sans labels, visible home/dock labels, solid progress, a bottom dock, and pill search. Digital/dot clocks, Doto, geometric glyph fallbacks, and dot wallpaper remain optional. This supersedes the rejected red-accent/digital-header direction; it is not an exact proprietary OS reproduction. Functional requirements and every unchecked acceptance/device test remain applicable. Original bullets are retained for traceability rather than presented as the current default design.
 
 ---
 
@@ -318,7 +318,7 @@ Everything functional (drawer, icons, widgets, settings UI) — Phase 0 is scaff
   4. All resources + custom icon assets ✅
   5. Launcher theme & styles ✅
   6. Gradle configuration ✅
-  7. Debug APK — redesign app-source commit `68fb09c` built and signature/badging-checked by GitHub Actions run `51855448705`; artifact `17875412072` and local build instructions are provided
+  7. Debug APK — OS 3-inspired app-source commit `82dd968` built and signature/badging-checked by GitHub Actions run `51920593488`; artifact `17901466078` and local build instructions are provided
   8. Installation instructions (`INSTALL.md`)
   9. Instructions for selecting as default home app (`INSTALL.md`)
   10. Limitations list (`LIMITATIONS.md`) — including: swipe-down notifications, double-tap lock, proprietary font, AppWidgetHost quirks, untested-on-real-P40 if applicable
